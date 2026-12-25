@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>시흥도원초 3D</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="description" content="시흥도원초등학교를 3D로 걸어 다니고 친구들과 함께 노는 곳">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap">
+<style>
+:root{--ink:#33231b;--paper:#fff;--brick:#a24a30;--teal:#0f7d69;--sun:#ffb73a;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#a9d8ef;color:var(--ink);font:16px/1.5 "Pretendard Variable",Pretendard,"Noto Sans KR",system-ui,sans-serif;overflow:hidden;word-break:keep-all;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+h1,h2,.j{font-weight:800;line-height:1.2;letter-spacing:-.02em;margin:0}
+button{font:inherit;color:inherit;border:0;cursor:pointer;min-height:44px;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+[hidden]{display:none!important}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0}
+#ui{position:fixed;inset:0;pointer-events:none;padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+#ui button,#ui .card{pointer-events:auto}
+.card{background:var(--paper);border-radius:18px;box-shadow:0 6px 24px rgba(40,25,15,.22)}
+#head h1{font-size:clamp(30px,5.4vw,50px);color:#fff;text-shadow:0 2px 0 rgba(60,30,18,.55),0 3px 18px rgba(40,40,60,.45)}
+#head p{margin:6px 0 0;color:#fff;font-weight:700;text-shadow:0 1px 6px rgba(20,30,50,.75)}
+#tools{position:absolute;right:max(14px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+#tools button{background:rgba(255,255,255,.94);border-radius:22px;padding:0 16px;font-weight:700;box-shadow:0 2px 10px rgba(40,25,15,.2)}
+#tools button[aria-pressed=true]{background:var(--sun)}
+#dock{position:absolute;left:50%;transform:translateX(-50%);bottom:max(20px,env(safe-area-inset-bottom));display:flex;gap:10px;width:max-content;max-width:calc(100% - 28px)}
+#dock button{font-weight:800;font-size:22px;padding:12px 28px;border-radius:32px;color:#fff;box-shadow:0 6px 18px rgba(40,25,15,.32);white-space:nowrap}
+#bWalk{background:var(--teal)}#bHunt{background:var(--brick)}
+#tags{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+#tags button{position:absolute;left:0;top:0;pointer-events:auto;background:#fff;border-radius:20px;padding:0 14px;min-height:40px;font-weight:700;font-size:15px;white-space:nowrap;box-shadow:0 2px 10px rgba(40,25,15,.28);will-change:transform}
+#tags button::after{content:"";position:absolute;left:50%;bottom:-7px;margin-left:-7px;border:7px solid transparent;border-top-color:#fff;border-bottom:0}
+#info{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(max(20px,env(safe-area-inset-bottom)) + 74px);width:min(400px,calc(100% - 28px));padding:16px 18px}
+#info h2{font-size:26px;color:var(--brick)}#info p{margin:6px 0 12px}
+.row{display:flex;gap:8px}#info .row{flex-wrap:wrap}#info .row button{flex:1 1 auto}.row button{flex:1;border-radius:24px;font-weight:700;padding:0 14px}
+.go{background:var(--teal);color:#fff}.sub{background:#efe7e0}
+#map{position:absolute;right:max(14px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));width:clamp(112px,20vw,170px);aspect-ratio:1;border-radius:18px;overflow:hidden;box-shadow:0 4px 16px rgba(40,25,15,.3);border:3px solid #fff}
+#map canvas{width:100%;height:100%;display:block}
+#exit{position:absolute;left:max(14px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));background:#fff;border-radius:22px;padding:0 18px;font-weight:700;box-shadow:0 2px 10px rgba(40,25,15,.25)}
+#here{position:absolute;left:50%;top:max(66px,calc(env(safe-area-inset-top) + 52px));transform:translateX(-50%);color:#fff;font-size:22px;background:rgba(51,35,27,.72);border-radius:20px;padding:7px 18px;white-space:nowrap;transition:opacity .4s}
+#quest{position:absolute;left:max(14px,env(safe-area-inset-left));top:calc(max(14px,env(safe-area-inset-top)) + 54px);width:min(310px,calc(100% - 28px - clamp(112px,20vw,170px) - 12px));padding:12px 14px}
+#quest .j{font-size:18px;color:var(--brick);display:flex;justify-content:space-between;gap:8px}
+#hint{margin:4px 0 8px;font-weight:700;line-height:1.35}
+#heat{height:12px;border-radius:6px;background:#e6ecf0;overflow:hidden}#heat i{display:block;height:100%;width:0;border-radius:6px;background:#5aa9dc;transition:width .3s,background .3s}
+#heatT{font-size:14px;margin-top:4px;font-weight:700}
+#quest button{background:#efe7e0;border-radius:22px;padding:0 14px;font-weight:700;margin-top:8px;width:100%}
+#stick{position:absolute;left:calc(max(14px,env(safe-area-inset-left)) + 8px);bottom:calc(max(14px,env(safe-area-inset-bottom)) + 10px);width:128px;height:128px;border-radius:50%;background:rgba(255,255,255,.35);border:3px solid rgba(255,255,255,.8);pointer-events:auto;touch-action:none}
+#stick i{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px;border-radius:50%;background:#fff;box-shadow:0 3px 10px rgba(40,25,15,.3)}
+#jump{position:absolute;right:calc(max(14px,env(safe-area-inset-right)) + 8px);bottom:calc(max(14px,env(safe-area-inset-bottom)) + 24px);width:92px;height:92px;border-radius:50%;background:var(--sun);font-weight:800;font-size:22px;box-shadow:0 5px 0 #c98416,0 8px 18px rgba(40,25,15,.3);touch-action:none}
+#jump:active{transform:translateY(4px);box-shadow:0 1px 0 #c98416}
+#keys{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);color:#fff;font-weight:700;text-shadow:0 1px 6px rgba(20,20,20,.8);white-space:nowrap;margin:0}
+@media(any-pointer:coarse){#keys{display:none}}
+@media not all and (any-pointer:coarse){#stick,#jump{display:none!important}}
+#modal{z-index:6;position:fixed;inset:0;display:grid;place-items:center;background:rgba(51,35,27,.45);padding:18px;pointer-events:auto}
+#modal .card{width:min(430px,100%);padding:24px;max-height:100%;overflow:auto}
+#modal h2{font-size:34px;color:var(--brick)}#modal p{margin:10px 0 16px}
+#modal .row{flex-direction:column}#modal .row button{min-height:52px;font-size:17px}
+#floors{position:absolute;left:max(14px,env(safe-area-inset-left));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;background:rgba(255,255,255,.94);border-radius:20px;overflow:hidden;box-shadow:0 4px 16px rgba(40,25,15,.25)}
+#floors button{background:none;padding:0 14px;font-weight:700}#floors button[aria-pressed=true]{background:var(--teal);color:#fff}
+#load2{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);padding:16px 26px;font-size:24px}
+#tags.small button{min-height:32px;padding:0 10px;font-size:14px}
+#act{position:absolute;left:50%;bottom:max(64px,calc(env(safe-area-inset-bottom) + 64px));transform:translateX(-50%);background:var(--teal);color:#fff;font-weight:800;font-size:20px;border-radius:28px;padding:10px 24px;box-shadow:0 5px 16px rgba(40,25,15,.35);white-space:nowrap}
+@media(max-width:560px){#floors{top:auto;transform:none;left:14px;right:14px;bottom:calc(max(20px,env(safe-area-inset-bottom)) + 66px);flex-direction:row}#floors button{flex:1;padding:0 4px;white-space:nowrap}#info{bottom:calc(max(20px,env(safe-area-inset-bottom)) + 122px)}#act{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 158px)}}
+#pop{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);background:var(--sun);border-radius:28px;padding:16px 28px;font-size:28px;text-align:center;box-shadow:0 8px 28px rgba(40,25,15,.35);animation:pop .35s ease-out}
+@keyframes pop{from{transform:translate(-50%,-50%) scale(.5);opacity:0}}
+#load{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#a24a30;color:#fff;padding:20px;transition:opacity .5s}
+#load h2{font-size:42px}#load p{margin:12px 0 0}
+@media(max-width:560px){#dock button{font-size:20px;padding:10px 20px}#tools button{padding:0 13px;font-size:15px}#head h1{font-size:27px;white-space:nowrap}#head p{max-width:11em;font-size:14px}#here{top:max(140px,calc(env(safe-area-inset-top) + 126px));font-size:19px}#quest:not([hidden])~#here,#walk:has(#quest:not([hidden])) #here{top:max(236px,calc(env(safe-area-inset-top) + 222px))}#stick{width:116px;height:116px}#jump{width:82px;height:82px}#hint{font-size:15px}}
+/* 분위기·방 창 */
+.sheet{position:absolute;right:max(14px,env(safe-area-inset-right));top:calc(max(14px,env(safe-area-inset-top)) + 54px);width:min(360px,calc(100% - 28px));max-height:calc(100% - 90px);overflow:auto;padding:18px;z-index:3}
+.sheet h2{font-size:28px;color:var(--brick);margin-bottom:12px}.sheet .row{margin-top:14px}
+.seg{margin:0 0 12px}.seg>span{display:block;font-weight:700;margin-bottom:5px}.seg>div{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.seg button{background:#efe7e0;border-radius:20px;padding:0 14px;font-weight:700}.seg button[aria-pressed=true]{background:var(--teal);color:#fff}
+.seg.sw button{width:44px;padding:0;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px #cfc4ba}.seg.sw button[aria-pressed=true]{box-shadow:0 0 0 4px var(--teal)}
+#avN{min-width:36px;text-align:center;font-size:20px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}.grid2 button,.cover button,.item button,#editor .go,#editor .sub{border-radius:24px;font-weight:700;padding:0 14px}
+#mpList{max-height:210px;overflow:auto;margin:6px 0}#mpList div{display:flex;align-items:center;gap:8px;min-height:36px;padding:2px 0}#mpList span{flex:1;overflow-wrap:anywhere}#mpList i{width:14px;height:14px;border-radius:50%;flex:none}#mpList button{min-height:36px;background:#efe7e0;border-radius:18px;padding:0 12px;font-size:14px}
+#mpBar{position:absolute;right:calc(max(14px,env(safe-area-inset-right)) + clamp(112px,20vw,170px) + 12px);top:max(14px,env(safe-area-inset-top));background:var(--brick);color:#fff;border-radius:22px;padding:0 16px;font-weight:700;box-shadow:0 2px 10px rgba(40,25,15,.3);z-index:4}
+#strip{position:absolute;left:50%;transform:translateX(-50%);top:calc(max(14px,env(safe-area-inset-top)) + 100px);display:flex;flex-wrap:wrap;justify-content:center;gap:6px;width:max-content;max-width:min(640px,calc(100% - 28px))}
+#strip span{background:#33231b;color:#fff;border-radius:16px;padding:4px 14px;font-weight:700}#strip span:first-child{font-size:19px;font-weight:800;padding:2px 18px}
+#sayBox{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 130px);display:flex;flex-direction:column-reverse;gap:6px;align-items:flex-end}#sayBox button{background:#fff;border-radius:22px;padding:0 16px;font-weight:700;box-shadow:0 2px 10px rgba(40,25,15,.25)}#sayBox button:not(.tog){display:none}#sayBox.open button{display:block}
+#walkMood{position:absolute;right:max(14px,env(safe-area-inset-right));top:calc(max(14px,env(safe-area-inset-top)) + clamp(112px,20vw,170px) + 10px);background:rgba(255,255,255,.94);border-radius:22px;padding:0 14px;font-weight:700;box-shadow:0 2px 10px rgba(40,25,15,.2)}
+.cover{position:fixed;inset:0;display:grid;place-items:center;background:rgba(51,35,27,.45);padding:16px;z-index:5}.cover .card{width:min(420px,100%);max-height:100%;overflow:auto;padding:22px;display:flex;flex-direction:column;gap:10px}.cover .wide{width:min(760px,100%)}.cover h2{font-size:32px;color:var(--brick)}.cover p{margin:0}.cover label{font-weight:700}
+input,textarea,select{font:16px/1.4 "Noto Sans KR",sans-serif;color:var(--ink);background:#fff;border:2px solid #cfc4ba;border-radius:14px;padding:9px 12px;width:100%;min-height:44px;-webkit-user-select:text;user-select:text}input:focus,textarea:focus,select:focus{outline:3px solid var(--sun);border-color:var(--teal)}
+.join{display:flex;gap:8px}.join button{flex:none}#lbMsg:empty{display:none}#lbMsg{font-weight:700;color:var(--brick)}
+.dr{display:grid;grid-template-columns:220px minmax(0,1fr);gap:18px;align-items:start}#avView{width:100%;border-radius:18px;background:#dcefe9;cursor:pointer}
+#editor{position:fixed;left:0;top:0;bottom:0;width:min(380px,100%);border-radius:0 18px 18px 0;padding:max(16px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;z-index:4}.eh{display:flex;justify-content:space-between;align-items:center}.eh h2{font-size:28px;color:var(--brick)}#edX{background:#efe7e0;border-radius:22px;padding:0 16px;font-weight:700}#editor .seg{margin:0}
+#edBody{flex:1;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:4px}#edBody>*{flex:none}.note{margin:0;font-size:15px}.item{background:#f6f1ec;border-radius:16px;padding:10px;display:flex;flex-direction:column;gap:7px}.item .ih{display:flex;gap:6px;align-items:center}.item .ih b{flex:1}.item button{background:#fff;min-height:40px}.item.line{flex-direction:row;align-items:center}.item.line span{flex:0 0 42%;overflow-wrap:anywhere;font-weight:700}.item.art{flex-direction:row}.item.art>img{width:92px;height:92px;object-fit:cover;border-radius:10px;flex:none}.item.art>div{flex:1;display:flex;flex-direction:column;gap:6px}#edFile{position:absolute;opacity:0;width:1px;min-height:1px;height:1px;padding:0}.file{display:grid;place-items:center;min-height:46px;cursor:pointer}#edBody textarea{min-height:150px}#edMsg{margin:0 0 6px;min-height:24px;font-weight:700}#edSave:disabled{opacity:.45}
+#split{position:fixed;inset:0;pointer-events:none}#panes{position:absolute;inset:0;display:grid;grid-template:1fr 1fr/1fr 1fr}#panes button{pointer-events:auto;background:none;border:2px solid rgba(255,255,255,.7);touch-action:none;display:flex;align-items:flex-start;justify-content:flex-start;padding:62px 8px 8px}#panes button:nth-child(n+3){padding-top:8px}#panes button.on{border:5px solid var(--sun)}#panes span{background:rgba(51,35,27,.8);color:#fff;border-radius:14px;padding:3px 12px;font-weight:700;font-size:14px}#panes .on span{background:var(--sun);color:#33231b}
+#spAll{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:auto;background:#fff;border-radius:24px;padding:0 18px;font-weight:700;box-shadow:0 3px 14px rgba(40,25,15,.4)}#spAll[aria-pressed=true]{background:var(--sun)}
+body:has(#split:not([hidden])) #ui{z-index:2}body:has(#split:not([hidden])) #here,body:has(#split:not([hidden])) #keys,body:has(#split:not([hidden])) #walkMood{display:none}body:has(#split:not([hidden])) #strip{top:max(14px,env(safe-area-inset-top))}body:has(#split:not([hidden])) #mpBar{right:max(14px,env(safe-area-inset-right))}
+.paths{display:flex;gap:8px;overflow-x:auto;margin-bottom:12px}.paths figure{margin:0;flex:0 0 auto;width:150px}.paths canvas{width:100%;border-radius:12px;display:block}.paths figcaption{text-align:center;font-weight:700}.pk{margin:0 0 6px!important}.bigart{width:100%;border-radius:12px;margin-bottom:14px}#modal .row{max-height:44vh;overflow:auto;flex-wrap:nowrap}#modal .row button{flex:none}
+@media(max-width:560px){.dr{grid-template-columns:minmax(0,1fr)}#avView{width:150px;margin:auto}#strip{top:calc(max(14px,env(safe-area-inset-top)) + 176px)}#mpBar{right:auto;left:max(14px,env(safe-area-inset-left));top:calc(max(14px,env(safe-area-inset-top)) + 54px)}#sayBox{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 118px)}}
+@media(max-width:560px){#mpBar{width:max-content;right:auto}#mpPanel:not([hidden]){z-index:5}body:has(#split:not([hidden])) #mpBar{left:auto;right:14px;top:max(14px,env(safe-area-inset-top))}}
+#here:empty{display:none}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="시흥도원초등학교 3D 모형"></canvas>
+<div id="tags"></div>
+<div id="ui">
+  <div id="head"><h1>시흥도원초등학교</h1><p id="headP">끌어서 돌려 보고, 이름표를 눌러 보세요.</p></div>
+  <div id="tools"><button id="bMood">분위기</button><button id="bDress">꾸미기</button><button id="bTeach">선생님</button></div>
+  <div id="floors" role="group" aria-label="볼 층 고르기"><button data-f="5">5층</button><button data-f="4">4층</button><button data-f="3">3층</button><button data-f="2">2층</button><button data-f="1">1층</button><button data-f="0">겉모습</button></div>
+  <div id="load2" class="card j" hidden>층을 여는 중</div>
+  <div id="info" class="card" hidden><h2 id="iName"></h2><p id="iDesc"></p><div class="row"><button class="go" id="iIn">안으로 들어가기</button><button class="go" id="iGo">여기서 걷기</button><button class="sub" id="iNo">닫기</button></div></div>
+  <div id="dock"><button id="bWalk">걸어보기</button><button id="bHunt">놀이하기</button></div>
+  <div id="walk" hidden>
+    <button id="exit">하늘에서 보기</button><div id="map"><canvas width="340" height="340"></canvas></div><div id="here" class="j"></div>
+    <div id="quest" class="card" hidden><div class="j"><span id="qN"></span><span id="qT"></span></div><div id="hint"></div><div id="heat"><i></i></div><div id="heatT"></div><button id="skip" hidden>보물 앞으로 이동</button></div>
+    <button id="walkMood" aria-label="분위기 바꾸기">분위기</button>
+    <div id="stick" aria-hidden="true"><i></i></div><button id="jump">점프</button><button id="act" hidden></button>
+    <p id="keys">방향키·WASD 걷기 · Shift 달리기 · Space 점프 · E 승강기 · 마우스로 끌어 둘러보기</p>
+  </div>
+  <button id="mpBar" hidden></button>
+  <div id="strip" hidden></div>
+  <div id="sayBox" hidden></div>
+  <div id="mood" class="card sheet" hidden><h2>분위기</h2><div id="moodRows"></div><div class="row"><button class="sub" id="moodBell">종 울리기</button><button class="go" id="moodX">닫기</button></div></div>
+  <div id="mpPanel" class="card sheet" hidden><h2 id="mpT"></h2><div id="mpHost"><div class="grid2"><button class="go" id="mpTag">술래잡기</button><button class="go" id="mpTeam">팀 보물찾기</button><button class="go" id="mpEvac">대피 훈련</button><button class="sub" id="mpEnd">놀이 끝내기</button><button class="sub" id="mpCall">모두 모으기</button><button class="sub" id="mpFz">모두 멈춤</button></div></div><p id="mpWait">방장이 놀이를 시작하면 함께 시작돼요.</p><div id="mpList"></div><div class="row"><button class="sub" id="mpLeave">방에서 나가기</button><button class="go" id="mpX">닫기</button></div></div>
+</div>
+<div id="split" hidden><div id="panes"></div><button id="spAll" aria-pressed="false">네 명 함께 움직이기</button></div>
+<div id="editor" class="card" hidden><div class="eh"><h2>선생님 도구</h2><button id="edX" aria-label="닫기">닫기</button></div><div class="seg"><div id="edTabs"><button data-t="spot">보물</button><button data-t="room">교실 이름</button><button data-t="art">복도 작품</button><button data-t="file">옮기기</button></div></div><div id="edBody"></div><div class="ef"><p id="edMsg" role="status"></p><div class="row"><button class="sub" id="edWalk">걸어보기</button><button class="go" id="edSave" disabled>저장</button></div></div></div>
+<div id="lobby" class="cover" hidden><div class="card"><h2>친구들과 함께</h2><p>한 방에 30명까지 들어올 수 있어요. 진짜 이름 대신 별명을 써 주세요.</p><label>별명<input id="lbName" maxlength="8" autocomplete="off"></label><button class="go" id="lbMake">새 방 만들기</button><div class="join"><input id="lbCode" inputmode="numeric" maxlength="4" placeholder="방 번호 4자리" aria-label="방 번호" autocomplete="off"><button class="go" id="lbJoin">들어가기</button></div><p id="lbMsg" role="status"></p><button class="sub" id="lbSplit">혼자 연습하기 (4화면)</button><button class="sub" id="lbX">닫기</button></div></div>
+<div id="dress" class="cover" hidden><div class="card wide"><h2>내 캐릭터 꾸미기</h2><div class="dr"><canvas id="avView" width="440" height="560" aria-label="캐릭터 미리보기, 누르면 돌아가요"></canvas><div id="avRows"></div></div><div class="row"><button class="sub" id="avRand">아무거나</button><button class="sub" id="avNo">그만두기</button><button class="go" id="avOk">이 모습으로</button></div></div></div>
+<div id="modal" hidden><div class="card"><h2 id="mT"></h2><p id="mP"></p><div class="row" id="mB"></div></div></div>
+<div id="load"><h2>학교 짓는 중</h2><p id="loadP">벽돌을 쌓고 나무를 심고 있어요.</p></div>
+<script src="js/web.js"></script>
+<script src="js/three.min.js"></script>
+<script src="js/school.js"></script>
+<script src="js/interior.js"></script>
+<script src="js/avatar.js"></script>
+<script src="js/app.js"></script>
+<script src="js/life.js"></script>
+<script src="js/play.js"></script>
+<script src="js/editor.js"></script>
+</body>
+</html>
