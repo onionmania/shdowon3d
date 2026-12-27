@@ -14,7 +14,7 @@ const PLAY = (() => {
   const r2=v=>Math.round(v*100)/100;
 
   /* ── 보물 자리: 바깥 + 교실 문 안쪽 ── */
-  const stars=()=>[...A.SPOTS.map(s=>({x:s[0],z:s[1],f:s[4]??-1,n:s[3]})),...A.QUEST.map(r=>{const [x,z]=frameOf(r).at(doorsOf(r)[0],1);return {x,z,f:r.f,n:`${r.f+1}층 ${r.name}`};})];
+  const stars=()=>[...A.SPOTS.map(s=>({x:s[0],z:s[1],f:s[4]??-1,n:s[3]})),...A.QUEST.map(r=>{const [x,z]=frameOf(r).at(doorsOf(r)[0],1);return {x,z,f:r.f,n:`${r.f+1}층 ${r.name}`};}),...TOWN.spots().map(s=>({x:s[0],z:s[1],f:-1,n:s[3],tw:1}))];
   const starY=s=>s.f<0?groundH(s.x,s.z):floorY(s.f);
 
   /* ── 다른 사람 모습 ── */
@@ -23,7 +23,7 @@ const PLAY = (() => {
     if(!o) { const b=makeAvatar(avDecode(p.a),vest), n=nameSprite(p.n||'친구',vest??'#33231b'); b.g.add(n); A.scene.add(b.g); o={b,n,sig,x:p.x,y:p.y,z:p.z,face:p.face,step:0,spd:0}; ghosts.set(p.id,o); }
     return o; }
   function drop(id,o=ghosts.get(id)) { if(!o) return; A.scene.remove(o.b.g); o.n.userData.free(); o.b.dispose(); if(o.say) o.say.userData.free(); ghosts.delete(id); }
-  function moveGhost(o,p,dt) { const d=Math.hypot(p.x-o.x,p.z-o.z); if(d>9||Math.abs(p.y-o.y)>4) { o.x=p.x;o.y=p.y;o.z=p.z; } const q=1-Math.exp(-9*dt), nx=o.x+(p.x-o.x)*q, nz=o.z+(p.z-o.z)*q, v=Math.hypot(nx-o.x,nz-o.z)/Math.max(dt,.001); o.spd+=(Math.min(9,v)-o.spd)*.25; o.x=nx;o.z=nz;o.y+=(p.y-o.y)*(1-Math.exp(-14*dt)); o.face+=Math.atan2(Math.sin(p.face-o.face),Math.cos(p.face-o.face))*q; o.step+=o.spd*dt*2.3; o.b.pose(o.step,o.spd,false); o.b.g.position.set(o.x,o.y,o.z); o.b.g.rotation.y=o.face; o.b.g.scale.setScalar(p.f<0?1:.8);
+  function moveGhost(o,p,dt) { const d=Math.hypot(p.x-o.x,p.z-o.z); if(d>9||Math.abs(p.y-o.y)>4) { o.x=p.x;o.y=p.y;o.z=p.z; } const q=1-Math.exp(-9*dt), nx=o.x+(p.x-o.x)*q, nz=o.z+(p.z-o.z)*q, v=Math.hypot(nx-o.x,nz-o.z)/Math.max(dt,.001); o.spd+=(Math.min(9,v)-o.spd)*.25; o.x=nx;o.z=nz;o.y+=(p.y-o.y)*(1-Math.exp(-14*dt)); o.face+=Math.atan2(Math.sin(p.face-o.face),Math.cos(p.face-o.face))*q; o.step+=o.spd*dt*2.3; o.b.pose(o.step,o.spd,false); o.b.g.position.set(o.x,o.y,o.z); o.b.g.rotation.y=o.face; o.b.g.scale.setScalar(p.f<0?1:.8); if(p.b&&!o.bk){o.bk=TOWN.bike();o.bk.rotation.y=Math.PI;o.bk.position.y=-.36;o.b.g.add(o.bk);} if(o.bk) o.bk.visible=!!p.b; if(p.b) o.b.g.position.y+=.36;
     const e=p.e; if(e&&e[1]!==o.eT) { o.eT=e[1]; if(o.say){o.b.g.remove(o.say);o.say.userData.free();} o.say=nameSprite(SAY[e[0]]??'','#ffffff','#33231b'); o.say.position.y=2.45; o.say.scale.multiplyScalar(1.15); o.b.g.add(o.say); o.sayT=2.6; } if(o.say&&(o.sayT-=dt)<0){o.b.g.remove(o.say);o.say.userData.free();o.say=null;} }
   // 지금 화면에서 보이는 사람인지 (다른 층 사람은 숨긴다)
   const visible=p=>p.f<0?!(A.ins&&A.cur>0&&false):A.ins?p.f===A.cur:p.f===0&&Math.hypot(p.x-me.x,p.z-me.z)<30;
@@ -31,7 +31,7 @@ const PLAY = (() => {
   /* ── 사람 목록 ── */
   const mine=P=>({id:P.id,n:P.n,a:P.a,team:P.team,x:P.c?P.c.me.x:me.x,y:P.c?P.c.me.y:me.y,z:P.c?P.c.me.z:me.z,face:P.c?P.c.me.face:me.face,f:P.c?(P.c.ins?P.c.cur:-1):(A.ins?A.cur:-1),c:P.claims,e:P.e,j:P.j,local:true,P});
   function people() { if(kind==='split'||kind==='solo') return locals.map((P,i)=>{ if(kind==='split'&&i!==active&&P.c) return mine(P); const c=P.c; P.c=null; const m=mine(P); P.c=c; return i===active||kind==='solo'?m:mine(P); });
-    const out=[]; for(const q of link.list()) { if(q.id===link.me) { out.push(mine(locals[0])); continue; } const s=q.s; if(!Array.isArray(s.p)||!s.p.every(Number.isFinite)) continue; out.push({id:q.id,n:String(s.n??'친구').slice(0,8),a:s.a,team:Number.isInteger(s.t)&&s.t>=0&&s.t<TEAMS.length?s.t:0,x:s.p[0],y:s.p[1],z:s.p[2],face:s.p[3],f:s.p[4],c:Array.isArray(s.c)?s.c:[],e:Array.isArray(s.e)?s.e:null,j:+s.j||0,h:+s.h||0,g:s.g,k:s.k}); } return out; }
+    const out=[]; for(const q of link.list()) { if(q.id===link.me) { out.push(mine(locals[0])); continue; } const s=q.s; if(!Array.isArray(s.p)||!s.p.every(Number.isFinite)) continue; out.push({id:q.id,n:String(s.n??'친구').slice(0,8),a:s.a,team:Number.isInteger(s.t)&&s.t>=0&&s.t<TEAMS.length?s.t:0,x:s.p[0],y:s.p[1],z:s.p[2],face:s.p[3],f:s.p[4],c:Array.isArray(s.c)?s.c:[],e:Array.isArray(s.e)?s.e:null,j:+s.j||0,h:+s.h||0,b:!!s.b,g:s.g,k:s.k}); } return out; }
 
   /* ── 방 연결 ── */
   async function roomLink(name) { const room=await (window.claude?.use?.('room')??null); if(!room) return null; let ch; try { ch=await room.join('dowon-'+name); } catch(e) { return {error:e?.code||'x'}; }
@@ -69,8 +69,8 @@ const PLAY = (() => {
   function push() { if(kind==='room'&&isHost()) link.set({g:g??null,k:Object.keys(k).length?k:null,h:locals[0].h||(locals[0].h=1)}); }
   function pickTag() { A.modal('술래잡기','술래(빨간 조끼)에게 잡히면 나도 술래가 돼요. 끝까지 남으면 이겨요. 처음 5초는 도망갈 시간이에요.',[['운동장에서 2분',()=>tag('field',120),1],['학교 전체에서 4분',()=>tag('all',240),1],['그만두기',()=>{}]]); }
   function tag(z,len) { const P=people(); if(P.length<2) { A.pop('두 명부터 할 수 있어요'); return; } const n=Math.max(1,Math.round(P.length/8)), it=[...P].sort(()=>Math.random()-.5).slice(0,n).map(p=>p.id); begin({kind:'tag',z,len,it,s:Math.floor(Math.random()*1e4)}); }
-  function pickTeam() { A.modal('팀 보물찾기','팀끼리 힘을 모아 황금별을 먼저 찾아요. 조끼 색이 우리 팀이에요.',[...[2,4,6].map(n=>[`${n}팀, 바깥에서`,()=>team(n,false),n===4]),['4팀, 학교 전체에서',()=>team(4,true),1],['그만두기',()=>{}]]); }
-  function team(n,inside) { const S=stars(), out=S.map((s,i)=>i).filter(i=>S[i].f<0), inn=S.map((s,i)=>i).filter(i=>S[i].f>=0), sh=a=>a.sort(()=>Math.random()-.5); begin({kind:'team',tm:n,len:inside?420:240,st:inside?[...sh(out).slice(0,8),...sh(inn).slice(0,16)]:sh(out).slice(0,14),got:{},ord:sh(people().map(p=>p.id))}); }
+  function pickTeam() { A.modal('팀 보물찾기','팀끼리 힘을 모아 황금별을 먼저 찾아요. 조끼 색이 우리 팀이에요.',[...[2,4,6].map(n=>[`${n}팀, 바깥에서`,()=>team(n,false),n===4]),['4팀, 학교 전체에서',()=>team(4,true),1],['4팀, 동네 전체에서',()=>team(4,'town'),1],['그만두기',()=>{}]]); }
+  function team(n,inside) { const S=stars(), out=S.map((s,i)=>i).filter(i=>S[i].f<0&&!S[i].tw), tw=S.map((s,i)=>i).filter(i=>S[i].tw), inn=S.map((s,i)=>i).filter(i=>S[i].f>=0), sh=a=>a.sort(()=>Math.random()-.5); begin({kind:'team',tm:n,tw:inside==='town'?1:0,len:inside==='town'?600:inside?420:240,st:inside==='town'?[...sh(tw),...sh(out).slice(0,2)]:inside?[...sh(out).slice(0,8),...sh(inn).slice(0,16)]:sh(out).slice(0,14),got:{},ord:sh(people().map(p=>p.id))}); }
 
   /* ── 대피 훈련 ── */
   const GOALP=[11,30], HAZN=['서쪽 계단','가운데 계단','동쪽 계단',...GATES.map(q=>q.name)];
@@ -86,7 +86,7 @@ const PLAY = (() => {
   /* 길 찾기: 도착점에서 거꾸로 퍼뜨린 거리표 하나로 최단 거리와 안내를 모두 얻는다 */
   const G=.5, keyOf=(i,j,h)=>((i+300)*1000+(j+400))*64+Math.round((h+.3)/.34);
   const hazHit=(x,z,bl,m=.3)=>bl.some(i=>{const r=hazRect(i);return x>r[0]-m&&x<r[2]+m&&z>r[1]-m&&z<r[3]+m;});
-  function stand(x,z,h,bl) { if(hazHit(x,z,bl,.62)) return Infinity; const up=h>PLAZA+1.2; if(!up&&inPass(x,z,.36)) return PLAZA; if(up||inFoot(x,z)) return inBlocked(x,z,h)?Infinity:inH(x,z,h); return blocked(x,z)?Infinity:groundH(x,z); }
+  function stand(x,z,h,bl) { if(hazHit(x,z,bl,.62)) return Infinity; const up=h>PLAZA+1.2; if(!up&&inPass(x,z,.36)) return PLAZA; if(up||inFoot(x,z)) return inBlocked(x,z,h)?Infinity:inH(x,z,h); return !inside(x,z,SITE)||blocked(x,z)?Infinity:groundH(x,z); }
   const tight=(x,z,h)=>(h>PLAZA+1.2||inFoot(x,z))?(inPass(x,z,.7)?0:inBlocked(x,z,h,.55)?.45:0):inPass(x,z,.7)?0:blocked(x,z,.8)?.45:0;
   function buildField(bl) { const kk=bl.join(','); if(fieldKey===kk&&field) return; for(let f=0;f<FLOORS;f++) A.need(f); A.show(); const D=new Map(), W=new Map(), buckets=[[]], i0=Math.round(GOALP[0]/G), j0=Math.round(GOALP[1]/G); D.set(keyOf(i0,j0,0),0); buckets[0].push([i0,j0,groundH(...GOALP),0]);
     for(let b=0;b<buckets.length;b++) { const q=buckets[b]; if(!q) continue; for(let n=0;n<q.length;n++) { const [i,j,h,d]=q[n]; if(D.get(keyOf(i,j,h))<d-1e-6) continue; for(let a=-1;a<=1;a++) for(let c=-1;c<=1;c++) { if(!a&&!c) continue; const x=(i+a)*G, z=(j+c)*G, h2=stand(x,z,h,bl); if(h2===Infinity||Math.abs(h2-h)>.54) continue; if(a&&c&&(stand(x,j*G,h,bl)===Infinity||stand(i*G,z,h,bl)===Infinity)) continue; const key=keyOf(i+a,j+c,h2), old=D.get(key), nd0=d+G*(a&&c?1.4142:1); if(old!==undefined&&nd0>=old) continue; const nd=nd0+(W.get(key)??(W.set(key,tight(x,z,h2)),W.get(key))); if(nd<(D.get(key)??Infinity)-1e-6) { D.set(key,nd); const bi=Math.floor(nd*2); (buckets[bi]??=[]).push([i+a,j+c,h2,nd]); } } } buckets[b]=null; }
@@ -134,7 +134,7 @@ const PLAY = (() => {
     if(g.kind==='evac'&&!g.fin[P.id]) { P.tt=(P.tt??0)+dt; if(P.lx!==undefined) P.dist+=Math.min(3,Math.hypot(me.x-P.lx,me.z-P.lz)); P.lx=me.x; P.lz=me.z; if(P.tt>.25) { P.tt=0; P.trail.push([r2(me.x),r2(me.z),r2(me.y)]); } } }
   HOOK.frozen=()=>on()&&(!!k.fz&&!(isHost()&&(kind==='room'))||(g?.ph==='ready'&&(g.kind!=='tag'||g.it.includes(L()?.id))&&g.kind!=='evac')||(g?.kind==='evac'&&!!g.fin[L()?.id]&&g.ph!=='end'&&kind!=='room'));
   HOOK.speed=()=>g?.kind==='tag'&&g.ph==='play'&&g.it.includes(L()?.id)?1.08:1;
-  HOOK.blocked=(x,z)=>{ if(!g||g.ph==='end') return false; if(g.kind==='tag'&&g.z==='field') return !(x>ZF[0]&&x<ZF[2]&&z>ZF[1]&&z<ZF[3])&&(me.x>ZF[0]&&me.x<ZF[2]&&me.z>ZF[1]&&me.z<ZF[3]); if(g.kind==='evac') return hazHit(x,z,g.bl)&&!hazHit(me.x,me.z,g.bl); return false; };
+  HOOK.blocked=(x,z)=>{ if(!g||g.ph==='end') return false; if(!g.tw&&!inside(x,z,SITE)&&inside(me.x,me.z,SITE)) return true; if(g.kind==='tag'&&g.z==='field') return !(x>ZF[0]&&x<ZF[2]&&z>ZF[1]&&z<ZF[3])&&(me.x>ZF[0]&&me.x<ZF[2]&&me.z>ZF[1]&&me.z<ZF[3]); if(g.kind==='evac') return hazHit(x,z,g.bl)&&!hazHit(me.x,me.z,g.bl); return false; };
   HOOK.lift=()=>{ if(g?.kind==='evac'&&g.ph!=='end') { A.pop('불이 났을 때 승강기는 위험해요!'); return false; } return true; };
   HOOK.map.push((m,MX,MZ)=>{ if(!on()) return; const f=A.ins?A.cur:-1; if(g?.kind==='evac') { m.fillStyle='#e4483a'; for(const i of g.bl) { const r=hazRect(i); if(A.ins||i>2) m.fillRect(MX(r[0])-2,MZ(r[1])-2,Math.max(8,MX(r[2])-MX(r[0])+4),Math.max(8,MZ(r[3])-MZ(r[1])+4)); } if(f<0) { m.strokeStyle='#18a058'; m.lineWidth=5; m.beginPath(); m.arc(MX(GOALP[0]),MZ(GOALP[1]),12,0,7); m.stroke(); } }
     for(const p of people()) { if(p.id===L().id||(p.f<0)!==(f<0)||f>=0&&p.f!==f) continue; if(g?.kind==='tag'&&g.ph==='play'&&!g.it.includes(L().id)&&g.it.includes(p.id)) {} m.fillStyle=g?.kind==='tag'?(g.it.includes(p.id)?'#d8232f':'#3f8fd0'):TEAMS[p.team??0][1]; m.beginPath(); m.arc(MX(p.x),MZ(p.z),7,0,7); m.fill(); m.lineWidth=2; m.strokeStyle='#fff'; m.stroke(); } });
@@ -149,12 +149,12 @@ const PLAY = (() => {
     if(k.call&&k.call[0]!==seen.call&&!isHost()) { seen.call=k.call[0]; const [,x,z,f]=k.call; if([x,z,f].every(Number.isFinite)) A.toWalk(x+(Math.random()-.5)*3,z+(Math.random()-.5)*3,look.yaw,f); A.pop('방장이 불러 모았어요'); }
     animHaz(t); uiT-=dt; if(uiT<0) { uiT=.25; strip(); if(kind==='room') { bar(); if(!$('mpPanel').hidden&&uiT>0&&(seen.cnt!==link.list().length)) { seen.cnt=link.list().length; panel(); } } } }
   HOOK.frame.push((dt)=>{ if(!on()||kind==='split') return; common(dt); if(!on()) return; const P=locals[0]; if(A.mode==='walk') selfRules(P,dt); if(g?.kind==='evac'&&g.pr&&g.ph!=='end'&&!g.fin[P.id]) drawGuide(); else guide.visible=false; showStars();
-    if(kind==='room') { const ids=new Set(); for(const p of people()) { if(p.local) continue; ids.add(p.id); const o=ghost(p); moveGhost(o,p,dt); o.b.g.visible=visible(p); } for(const id of [...ghosts.keys()]) if(!ids.has(id)) drop(id); sendT-=dt; if(sendT<0) { sendT=.12; const m=[r2(me.x),r2(me.y),r2(me.z),r2(me.face),A.ins?A.cur:-1], s={p:m,n:P.n,a:avEncode(A.myAv),t:P.team,c:P.claims,e:P.e,j:P.j,h:P.h?1:0}, j=JSON.stringify(s); if(j!==P.sent) { P.sent=j; link.set(s); } } } });
+    if(kind==='room') { const ids=new Set(); for(const p of people()) { if(p.local) continue; ids.add(p.id); const o=ghost(p); moveGhost(o,p,dt); o.b.g.visible=visible(p); } for(const id of [...ghosts.keys()]) if(!ids.has(id)) drop(id); sendT-=dt; if(sendT<0) { sendT=.12; const m=[r2(me.x),r2(me.y),r2(me.z),r2(me.face),A.ins?A.cur:-1], s={p:m,n:P.n,a:avEncode(A.myAv),t:P.team,c:P.claims,e:P.e,j:P.j,h:P.h?1:0,...(A.riding?{b:1}:{})}, j=JSON.stringify(s); if(j!==P.sent) { P.sent=j; link.set(s); } } } });
 
   function strip() { const el=$('strip'); if(!g) { el.hidden=true; return; } el.hidden=false; const P=people(), left=g.ph==='ready'?`${Math.max(1,Math.ceil(g.l))}`:A.fmt(Math.max(0,g.l)); let html=[]; const add=(tx,c)=>{const s=document.createElement('span');s.textContent=tx;if(c)s.style.background=c;html.push(s);}; add(g.ph==='ready'?`${left}초 뒤 시작`:g.ph==='end'?'끝!':left);
     if(g.kind==='tag') { const n=P.filter(p=>!g.it.includes(p.id)).length; add(`술래 ${P.length-n}`,'#d8232f'); add(`남은 사람 ${n}`,'#3f8fd0'); } if(g.kind==='team') score().forEach((s,i)=>add(`${TEAMS[i][0]} ${s}`,TEAMS[i][1])); if(g.kind==='evac') { add(`대피 ${Object.keys(g.fin).length}/${P.length}`,'#18a058'); add('막힌 곳: '+g.bl.map(i=>HAZN[i]).join(', '),'#d8232f'); } el.replaceChildren(...html); }
   const score=()=>{ const s=Array(g.tm).fill(0); for(const v of Object.values(g.got)) if(s[v[0]]!==undefined) s[v[0]]++; return s; };
-  function finish() { guide.visible=false; LIFE.sfx.win(); const again=isHost(); const btn=[...(again?[['다시 하기',()=>{ g.kind==='tag'?tag(g.z,g.len):g.kind==='team'?team(g.tm,g.st.some(i=>stars()[i]?.f>=0)):evac(ROOMS[g.r[0]][g.r[1]],g.pr); },1]]:[]),[kind==='solo'?'그만하기':'계속 돌아다니기',()=>{ if(kind==='solo') { leave(); } },!again]];
+  function finish() { guide.visible=false; LIFE.sfx.win(); const again=isHost(); const btn=[...(again?[['다시 하기',()=>{ g.kind==='tag'?tag(g.z,g.len):g.kind==='team'?team(g.tm,g.tw?'town':g.st.some(i=>stars()[i]?.f>=0)):evac(ROOMS[g.r[0]][g.r[1]],g.pr); },1]]:[]),[kind==='solo'?'그만하기':'계속 돌아다니기',()=>{ if(kind==='solo') { leave(); } },!again]];
     if(g.kind==='tag') A.modal(g.win?.length?'끝까지 남았어요!':'모두 잡혔어요!',g.win?.length?`살아남은 사람: ${g.win.map(String).join(', ')}`:'술래 팀이 이겼어요. 정말 빨랐어요!',btn);
     if(g.kind==='team') { const s=score(), m=Math.max(...s), w=s.map((v,i)=>v===m?TEAMS[i][0]:0).filter(Boolean); A.modal(w.length>1?`비겼어요! ${w.join(', ')} 팀`:`${w[0]} 팀 승리!`,s.map((v,i)=>`${TEAMS[i][0]} ${v}개`).join(' · '),btn); }
     if(g.kind==='evac') evacResult(btn); }

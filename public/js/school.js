@@ -99,6 +99,7 @@ const roadY = z => z<-14 ? 1.3*smooth(-92,-60,z) : (1.3-2.9*smooth(-14,72,z))*(1
 function baseH(x,z) {
   if (x > 56.3) return roadY(z)*(1-smooth(93,104,x));
   if (z < -82) return PLAZA*(1-smooth(-82,-92,z)*1);
+  if (x > 30 && z > 53.8+(x+39)*.3684) return roadY(z)*smooth(30,56.3,x); // 담장 바깥 골목은 앞길 높이로 이어진다
   let h;
   if (x < -28.5) h = PLAZA - 1.2*smooth(1,14,z) - .3*smooth(46,54,z);
   else if (x > 47) h = PLAZA*(1-smooth(-14,-2,z));
@@ -124,7 +125,7 @@ const SOLID = [...BLOCKS, [-21.3,-24.3,-4.7,-20.5], TOWER, LINK, [GYM[0],GYM[1],
 const POSTS = [];   // [x, z, 반지름]
 const inside = (x,z,poly) => { let r=false; for (let i=0,j=poly.length-1;i<poly.length;j=i++) { const [a,b]=poly[i],[c,d]=poly[j]; if ((b>z)!==(d>z) && x<(c-a)*(z-b)/(d-b)+a) r=!r; } return r; };
 function blocked(x,z,r=.45) {
-  if (!inside(x,z,SITE)) return true;
+  if (!inside(x,z,SITE)) return TOWN.blocked(x,z,r);
   for (const b of SOLID) if (x>b[0]-r&&x<b[2]+r&&z>b[1]-r&&z<b[3]+r) return true;
   for (const p of POSTS) if ((x-p[0])**2+(z-p[1])**2 < (p[2]+r)**2) return true;
   return false;
@@ -357,7 +358,7 @@ function gateBoards(G) {
 function mountain() {
   const g=new THREE.PlaneGeometry(1000,300,150,46); g.rotateX(-Math.PI/2); const p=g.attributes.position, peaks=[[-60,-30,82,88],[40,-60,62,110],[-190,-40,58,100],[180,-50,46,120],[-330,-60,64,120],[330,-70,50,130],[-20,60,18,150]];
   for (let i=0;i<p.count;i++) { const x=p.getX(i), z=p.getZ(i); let y=0; for (const [a,b,h,r] of peaks) y+=h*Math.exp(-((x-a)**2+((z-b)*1.5)**2)/(r*r)); y+=(rnd()-.5)*4.5*Math.min(1,y/14); p.setY(i,z>140?-3:y-3); }
-  const n=g.toNonIndexed(); n.computeVertexNormals(); const c=new Float32Array(n.attributes.position.count*3); n.setAttribute('color',new THREE.BufferAttribute(c,3)); const m=new THREE.Mesh(n,new THREE.MeshLambertMaterial({vertexColors:true})); m.position.set(0,0,-300); m.userData.r=Array.from({length:c.length/9},()=>rnd()); return m;
+  const n=g.toNonIndexed(); n.computeVertexNormals(); const c=new Float32Array(n.attributes.position.count*3); n.setAttribute('color',new THREE.BufferAttribute(c,3)); const m=new THREE.Mesh(n,new THREE.MeshLambertMaterial({vertexColors:true})); m.position.set(-640,-6,-1000); m.rotation.y=.59; m.scale.setScalar(2.1); m.userData.r=Array.from({length:c.length/9},()=>rnd()); return m;
 }
 
 function netPlane(a,b,c,d,mat='net') { const g=new THREE.BufferGeometry(), v=[a,b,c,d], w=Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]), h=Math.hypot(d[0]-a[0],d[1]-a[1],d[2]-a[2]);
@@ -376,8 +377,6 @@ function plantTrees() {
   treeRow(9,-31,9,-52,4,1.15,'p'); treeRow(17,-33,17,-50,3,1.3); tree(25,-34,1.2); tree(24,-43,1.1,'p'); tree(14,-26,1.05,'p');
   treeRow(27,-17,46,-17,4,1.2); treeRow(28,-24,44,-24,3,1.15); tree(41,-15,.9,'w');
   treeRow(-25,-77,52,-77,14,1.2); treeRow(-62,-50,-62,-6,8,1.3); treeRow(-46,-60,-35,-72,4,1.2); treeRow(53.5,-28,53.5,-42,4,1);
-  // 학교 밖
-  treeRow(-90,-20,-80,-60,6,1.3); for(let k=0;k<26;k++){const a=rnd()*6.28,r=150+rnd()*110; tree(Math.cos(a)*r,Math.sin(a)*r,1.4+rnd());}
 }
 function drawTrees(group) {
   const leaf=new THREE.IcosahedronGeometry(1,1), L=[],T=[], // 카메라 코앞의 나뭇잎은 그리지 않아 캐릭터를 가리지 않는다
@@ -404,20 +403,15 @@ function bushes() { for (const [x0,z0,x1,z1,n] of [[-25,-13.3,-8,-13.3,14],[25,-
 
 /* ── 동네 ── */
 function car(x,z,ry,col) { const y=baseH(x,z), m=M(x,y,z,ry); const p=(gx,gy,gz,sx,sy,sz,c)=>bake('solid',new THREE.BoxGeometry(sx,sy,sz),m.clone().multiply(M(gx,gy,gz)),c);
-  p(0,.6,0,1.8,.6,4.3,col); p(0,1.12,-.15,1.55,.5,2.3,C.dark); p(0,1.38,-.15,1.5,.06,2.1,col); for (const [a,b] of [[-.8,1.35],[.8,1.35],[-.8,-1.35],[.8,-1.35]]) p(a,.32,b,.26,.62,.62,'#1f2326'); if(inside(x,z,SITE)) POSTS.push([x,z,1.5]); }
+  p(0,.6,0,1.8,.6,4.3,col); p(0,1.12,-.15,1.55,.5,2.3,C.dark); p(0,1.38,-.15,1.5,.06,2.1,col); for (const [a,b] of [[-.8,1.35],[.8,1.35],[-.8,-1.35],[.8,-1.35]]) p(a,.32,b,.26,.62,.62,'#1f2326'); POSTS.push([x,z,1.5]); }
 function town() {
   const cs=['#f2f3f2','#e9ebec','#3b4046','#9aa3a9','#c23b33','#2f5f93'];
   for (const [x,z,r] of [[-24,-55,0],[-21,-55,0],[-18,-55,0],[-23,-43,0],[-20,-43,0],[-17.5,-43,0],[-27,-62,.7],[-23.5,-66,.7],[-34,19,1.57],[-36.5,38,0]]) car(x,z,r,cs[Math.floor(rnd()*cs.length)]);
   for (const z of [-68,-52,20,38,60,77]) car(64.6,z+rnd()*2,0,cs[Math.floor(rnd()*cs.length)]);
-  // 길 건너 빌라
+  // 길 건너 빌라 (앞줄만. 그 뒤 동네는 town.js)
   const wc=['#c9866a','#ddd6c9','#b7694f','#e8e3d8','#a9a39a'];
-  for (let r=0;r<3;r++) for (let k=0;k<11;k++) { if(r===0&&[2,3,4,5,7].includes(k)) continue; const x=74+r*19,z=-72+k*17.5+(rnd()-.5)*3,h=9+Math.floor(rnd()*3)*2.8,w=11+rnd()*2,d=11.5+rnd()*2; box('brick',x,h/2-1.5,z,w,h+3,d,wc[Math.floor(rnd()*5)]); box('solid',x,h+.25,z,w+.3,.5,d+.3,'#e2dfd6'); box('solid',x,h+.52,z,w-.4,.06,d-.4,rnd()>.35?'#4f8f72':'#9a9f9c'); box('solid',x+1.5,h+1.4,z+2,3.4,2.2,3.6,'#d8d4ca');
-    if (r===0) for (let f=0;f<Math.floor(h/2.8);f++) for (const q of [-3.4,0,3.4]) { box('glass',x-w/2-.02,1.6+f*2.8,z+q,.08,1.3,2.1,GLASS[1]); box('solid',x-w/2-.05,.88+f*2.8,z+q,.14,.1,2.4,'#f0eee8'); } }
-  // 밭과 비닐하우스
-  for (let k=0;k<5;k++) { bake('canopy2',new THREE.CylinderGeometry(3,3,26,14,1,true,0,Math.PI),M(-66-k*8,0,92+k*4,.36,0,Math.PI/2),'#dfe9ea'); }
-  // 먼 산과 아파트
-  for (const [x,z,r,h] of [[-190,430,120,34],[-20,480,150,42],[170,450,110,30],[-440,160,130,40],[-420,-190,140,44],[460,-140,150,36]]) bake('far',new THREE.SphereGeometry(1,20,10,0,6.3,0,1.57),M(x,-2,z,0,0,0,r,h,r*.8),'#6f9c78');
-  for (let k=0;k<16;k++) box('far',205+(k%4)*22,24+rnd()*10,120+Math.floor(k/4)*30,14,52+rnd()*20,9,rnd()>.5?'#e9e4da':'#dfe5e8');
+  for (const z of [-72,-54.5,33,68,85.5]) { const x=74,h=9+Math.floor(rnd()*3)*2.8,w=12.4,d=12.6; box('brick',x,h/2-1.5,z,w,h+3,d,wc[Math.floor(rnd()*5)]); box('solid',x,h+.25,z,w+.3,.5,d+.3,'#e2dfd6'); box('solid',x,h+.52,z,w-.4,.06,d-.4,rnd()>.35?'#4f8f72':'#9a9f9c'); box('solid',x+1.5,h+1.4,z+2,3.4,2.2,3.6,'#d8d4ca');
+    for (let f=0;f<Math.floor(h/2.8);f++) for (const q of [-3.4,0,3.4]) { box('glass',x-w/2-.02,1.6+f*2.8,z+q,.08,1.3,2.1,GLASS[1]); box('solid',x-w/2-.05,.88+f*2.8,z+q,.14,.1,2.4,'#f0eee8'); } }
 }
 
 /* ── 바닥 그림 ── */
@@ -427,7 +421,7 @@ function groundMesh() {
   const c=canvas(N,N,g=>{
     const poly=(p,col)=>{g.fillStyle=col;g.beginPath();p.forEach(([x,z],i)=>i?g.lineTo(X(x),Z(z)):g.moveTo(X(x),Z(z)));g.closePath();g.fill();}, rect=(a,b,c,d,col)=>{g.fillStyle=col;g.fillRect(X(a),Z(b),(c-a)*k,(d-b)*k);};
     const way=(p,w,col)=>{g.strokeStyle=col;g.lineWidth=w*k;g.lineJoin='round';g.beginPath();p.forEach(([x,z],i)=>i?g.lineTo(X(x),Z(z)):g.moveTo(X(x),Z(z)));g.stroke();};
-    g.fillStyle='#8fb06a';g.fillRect(0,0,N,N);
+    g.fillStyle='#8fb06a';g.fillRect(0,0,N,N); for(const u of TOWNMAP.urban){const p=[];for(let i=0;i<u.length;i+=2)p.push([u[i]/10,u[i+1]/10]);poly(p,'#c2b8aa');}
     // 밭이랑
     for (const [x,z,w,h,col] of [[-104,62,34,46,'#a98d62'],[-66,72,30,36,'#93a55e'],[-104,-20,26,36,'#b39468'],[-104,20,26,36,'#8fa65a'],[-30,86,46,20,'#a98d62']]) { rect(x,z,x+w,z+h,col); g.fillStyle='rgba(70,50,25,.16)'; for(let i=0;i<w;i+=1.4) g.fillRect(X(x+i),Z(z),.5*k,h*k); }
     rect(64,-110,105,100,'#b8b4aa'); // 길 건너
@@ -448,11 +442,10 @@ function groundMesh() {
     for(let i=0;i<150;i++){const x=-28+rnd()*78,z=-9+rnd()*86,r=1.5+rnd()*6,q=g.createRadialGradient(X(x),Z(z),0,X(x),Z(z),r*k),d=rnd()>.5;q.addColorStop(0,d?'rgba(196,160,122,.09)':'rgba(240,218,186,.12)');q.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=q;g.fillRect(X(x-r),Z(z-r),2*r*k,2*r*k);} g.restore();
     rect(46.5,-72,55.5,-46,'#e6cd98');
     // 길
-    way([[59.5,-110],[59.5,105]],7,'#9d9c98'); way([[56.6,-110],[56.6,105]],1.6,'#b98a72'); way([[-80,-110],[-74,48],[-42,60],[62,98],[110,116]],6,'#a3a19c'); way([[-110,-96],[60,-89],[110,-92]],6,'#a3a19c');
-    way([[-39,58],[-37,46],[-36,4]],4,'#b3b0a6'); g.setLineDash([2*k,2*k]); way([[59.5,-110],[59.5,105]],.15,'#f3efe2'); g.setLineDash([]);
+    way([[59.5,-110],[59.5,105]],7,'#9d9c98'); way([[56.6,-110],[56.6,105]],1.6,'#b98a72'); way([[-39,58],[-37,46],[-36,4]],4,'#b3b0a6'); g.setLineDash([2*k,2*k]); way([[59.5,-110],[59.5,105]],.15,'#f3efe2'); g.setLineDash([]);
   });
   const xs=[],zs=[]; for(let v=GX0;v<=GX0+GS;v+=1.5) xs.push(v); for(let v=GZ0;v<=GZ0+GS;v+=1.5) zs.push(v); if(!zs.includes(-11.5)) zs.push(-11.5,-11.49); zs.sort((a,b)=>a-b); xs.push(-28.51,-28.49,47.01,56.28,56.32); xs.sort((a,b)=>a-b);
-  const p=[],u=[],ix=[],W=xs.length; for(const z of zs) for(const x of xs){p.push(x,baseH(x,z),z);u.push((x-GX0)/GS,1-(z-GZ0)/GS);} for(let j=0;j<zs.length-1;j++)for(let i=0;i<W-1;i++){const a=j*W+i;ix.push(a,a+W,a+1,a+1,a+W,a+W+1);}
+  const p=[],u=[],ix=[],W=xs.length; for(const z of zs) for(const x of xs){p.push(x,baseH(x,z)-(inside(x,z,SITE)||x>55&&x<63.4&&z>-88&&z<89?0:.14),z);u.push((x-GX0)/GS,1-(z-GZ0)/GS);} for(let j=0;j<zs.length-1;j++)for(let i=0;i<W-1;i++){const a=j*W+i;ix.push(a,a+W,a+1,a+1,a+W,a+W+1);}
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(p,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(u,2)); g.setIndex(ix); g.computeVertexNormals();
   const m=new THREE.MeshLambertMaterial({map:tex(c)}), dt=new THREE.CanvasTexture(noise); dt.wrapS=dt.wrapT=THREE.RepeatWrapping; dt.anisotropy=4;
   dt.generateMipmaps=true; snowy(m,true); { const f=m.onBeforeCompile; m.onBeforeCompile=q=>{ f(q); q.uniforms.dt={value:dt}; q.fragmentShader='uniform sampler2D dt;\n'+q.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n diffuseColor.rgb *= .62+.76*texture2D(dt,vMapUv*46.).r;'); }; m.customProgramCacheKey=()=>'ground'; }
@@ -474,7 +467,7 @@ function flush(group, layer, mats) {
 
 function buildSchool(scene) {
   const G=new THREE.Group(); scene.add(G);
-  G.add(groundMesh()); const farM=new THREE.MeshLambertMaterial({color:'#8fb06a'}), hole=new THREE.Shape().absarc(0,0,700,0,Math.PI*2); hole.holes.push(new THREE.Path([[GX0+1,-GZ0-1],[GX0+GS-1,-GZ0-1],[GX0+GS-1,-GZ0-GS+1],[GX0+1,-GZ0-GS+1]].map(p=>new THREE.Vector2(...p)))); const far=new THREE.Mesh(new THREE.ShapeGeometry(hole,40),farM); far.rotation.x=-Math.PI/2; far.position.y=-.12; G.add(far);
+  G.add(groundMesh()); const townG=TOWN.build(G);
   LAYER='main'; buildMain(); LAYER='gym'; buildGym(); buildBridge(); LAYER=''; buildField(); town(); plantTrees(); drawTrees(G); bushes();
   fence([[-28.5,3],[-28.5,47]],3.4);  fence([[56,88],[56,-10.6]],3); fence([[56,-48],[56,-80],[-32,-80],[-58,-54],[-58,0],[-69,3],[-69,50]],1.9);
   fence([[53.9,-26],[53.9,-48]],1.7); buildGate(); buildStreet(G);
@@ -497,7 +490,7 @@ function buildSchool(scene) {
     wood:new THREE.MeshLambertMaterial({vertexColors:true,map:tex(canvas(256,256,(g,w,h)=>{for(let r=0;r<8;r++)for(let c=0;c<2;c++){const v=222+rnd()*30;g.fillStyle=`rgb(${v},${v-4},${v-9})`;g.fillRect(c*128+(r%2)*64-64,r*32,128,31);g.fillRect(c*128+(r%2)*64+64,r*32,127,31);}g.fillStyle='rgba(80,50,20,.25)';for(let r=0;r<8;r++)g.fillRect(0,r*32+31,w,1);}),.5)}),
     tile:new THREE.MeshLambertMaterial({vertexColors:true,map:tex(canvas(256,256,(g,w,h)=>{g.fillStyle='#f4f1ea';g.fillRect(0,0,w,h);for(let i=0;i<900;i++){g.fillStyle=['rgba(120,130,125,.35)','rgba(190,160,120,.4)','rgba(255,255,255,.7)'][i%3];g.fillRect(rnd()*w,rnd()*h,2+rnd()*3,2+rnd()*3);}g.strokeStyle='rgba(110,105,95,.35)';g.lineWidth=2;g.strokeRect(0,0,w,h);}),.8)}), lamp:new THREE.MeshLambertMaterial({color:'#fff4d0',emissive:'#ffdf9a',emissiveIntensity:0}),
   };
-  const main=new THREE.Group(), gym=new THREE.Group(), porch=new THREE.Group(); G.add(main,gym,porch); flush(porch,'porch',mats); flush(G,'',mats); flush(main,'main',mats); flush(gym,'gym',mats);
+  const main=new THREE.Group(), gym=new THREE.Group(), porch=new THREE.Group(); G.add(main,gym,porch); flush(porch,'porch',mats); flush(G,'',mats); flush(townG,'town',mats); flush(main,'main',mats); flush(gym,'gym',mats);
 
   // 본관 겉껍질은 실내에서 볼 때 그림자만 남기고 숨길 수 있게 재료를 따로 둔다
   const shell={}; main.traverse(o=>{ if(o.isMesh) { const m=o.material; if(!shell[m.uuid]) { const c=shell[m.uuid]=m.clone(); c.onBeforeCompile=m.onBeforeCompile; c.customProgramCacheKey=m.customProgramCacheKey; } o.material=shell[m.uuid]; } });
@@ -520,10 +513,10 @@ gateBoards(G);
     const path=[[6,.7],[6,4.6],[7.6,6],[15.4,6],[17,4.6],[17,.7]]; for(let i=0;i<5;i++) for(let k=0;k<4;k++){const a=path[i],b=path[i+1],t=(k+.5)/4,m=new THREE.Mesh(new THREE.SphereGeometry(.82,14,10),new THREE.MeshLambertMaterial({color:(i*4+k)%2?'#ffffff':'#e23b3b'})); m.position.set(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,1.5); m.castShadow=true; fest.add(m);}
     const ball=new THREE.MeshLambertMaterial({map:tex(canvas(256,64,(g,w,h)=>cols.forEach((q,i)=>{g.fillStyle=q;g.fillRect(i*w/6,0,w/6+1,h);})))}); for(const [x,z,r] of [[-14,8,1.3],[-10.5,10,1],[30,9,1.4],[34,12,1.1]]){const m=new THREE.Mesh(new THREE.SphereGeometry(r,20,14),ball);m.position.set(x,r,z);m.rotation.z=x;m.castShadow=true;fest.add(m);} }
   // 구름
-  const cg=new THREE.SphereGeometry(1,10,8), clouds=new THREE.InstancedMesh(cg,new THREE.MeshBasicMaterial({color:'#fff',fog:false,toneMapped:false}),70); let q=0; for(let k=0;k<14;k++){const a=k/14*6.28+rnd()*.3,r=280+rnd()*130,x=Math.cos(a)*r,z=Math.sin(a)*r,y=95+rnd()*60;for(let i=0;i<5;i++){const s=9+rnd()*11;clouds.setMatrixAt(q++,M(x+(i-2)*11,y+rnd()*4,z+rnd()*9,0,0,0,s,s*.55,s));}} clouds.frustumCulled=false; scene.add(clouds);
+  const cg=new THREE.SphereGeometry(1,10,8), clouds=new THREE.InstancedMesh(cg,new THREE.MeshBasicMaterial({color:'#fff',fog:false,toneMapped:false}),70); let q=0; for(let k=0;k<14;k++){const a=k/14*6.28+rnd()*.3,r=420+rnd()*330,x=Math.cos(a)*r,z=Math.sin(a)*r,y=150+rnd()*90;for(let i=0;i<5;i++){const s=9+rnd()*11;clouds.setMatrixAt(q++,M(x+(i-2)*11,y+rnd()*4,z+rnd()*9,0,0,0,s,s*.55,s));}} clouds.frustumCulled=false; scene.add(clouds);
   const hill=mountain(); scene.add(hill);
   // 계절 바꾸기: 0 봄, 1 여름, 2 가을, 3 겨울
-  const setSeason=(n,snow)=>{ G.userData.season(n); SEASON.snow.value=snow?1:0; SEASON.mix.value=n===1?0:1; SEASON.grass.value.set(['#b7d36c','#8fb06a','#c2ad62','#b3a47c'][n]); farM.color.set(snow?'#e3eaf0':['#a9c96a','#8fb06a','#b9a964','#b0a47f'][n]);
+  const setSeason=(n,snow)=>{ G.userData.season(n); SEASON.snow.value=snow?1:0; SEASON.mix.value=n===1?0:1; SEASON.grass.value.set(['#b7d36c','#8fb06a','#c2ad62','#b3a47c'][n]); TOWN.season(n);
     const pal=[['#86b061','#93ba6b','#c9c79a','#7aa558'],['#52894b','#5b9450','#4a8047','#639a56'],['#a9713c','#b98544','#94884a','#a25f38'],['#7d705c','#8b7d68','#5b6b55','#94866f']][n], c=new THREE.Color(), col=hill.geometry.attributes.color; hill.userData.r.forEach((r,i)=>{ c.set(pal[Math.floor(r*4)]); if(snow) c.lerp(new THREE.Color('#e8eef4'),.45+r*.4); for(let k=0;k<3;k++) col.setXYZ(i*3+k,c.r,c.g,c.b); }); col.needsUpdate=true; };
   setSeason(1,false);
   const imats={...mats, solid:mats.plain};
