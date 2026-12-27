@@ -4,8 +4,8 @@
 'use strict';
 
 /* 길가 글자판은 한 장의 그림에 모아 한 번에 그린다 */
-const SIGN = { cv:document.createElement('canvas'), x:0, y:0, h:0 }; SIGN.cv.width=1024; SIGN.cv.height=1024;
-function signArt(w,h,fn) { if(SIGN.x+w>1024){SIGN.x=0;SIGN.y+=SIGN.h+4;SIGN.h=0;} const g=SIGN.cv.getContext('2d'),x=SIGN.x,y=SIGN.y; SIGN.x+=w+4; SIGN.h=Math.max(SIGN.h,h); g.save(); g.translate(x,y); g.beginPath(); g.rect(0,0,w,h); g.clip(); fn(g,w,h); g.restore(); return [(x+.5)/1024,1-(y+h-.5)/1024,(x+w-.5)/1024,1-(y+.5)/1024]; }
+const SIGN = { cv:document.createElement('canvas'), x:0, y:0, h:0 }; SIGN.cv.width=2048; SIGN.cv.height=1024;
+function signArt(w,h,fn) { if(SIGN.x+w>2048){SIGN.x=0;SIGN.y+=SIGN.h+4;SIGN.h=0;} const g=SIGN.cv.getContext('2d'),x=SIGN.x,y=SIGN.y; SIGN.x+=w+4; SIGN.h=Math.max(SIGN.h,h); g.save(); g.translate(x,y); g.beginPath(); g.rect(0,0,w,h); g.clip(); fn(g,w,h); g.restore(); return [(x+.5)/2048,1-(y+h-.5)/1024,(x+w-.5)/2048,1-(y+.5)/1024]; }
 // 글자판 하나 세우기. ry: 0이면 +z, π/2면 +x, -π/2면 -x 쪽을 본다
 function signAt(uv,w,h,x,y,z,ry) { const g=new THREE.PlaneGeometry(w,h),u=g.attributes.uv; for(let k=0;k<4;k++) u.setXY(k,u.getX(k)?uv[2]:uv[0],u.getY(k)?uv[3]:uv[1]); bake('sign',g,M(x,y,z,ry),'#ffffff'); }
 const F_='"Noto Sans KR","Pretendard",sans-serif';
@@ -121,7 +121,7 @@ function streetBackSide() {
   { const y=baseH(-36,55); span('solid',-35.4,y-.2,53.9,-34.2,y+2.2,55.1,'#d9d8d2'); span('solid',-35.55,y+2.2,53.75,-34.05,y+2.4,55.25,'#e6e4de'); const R='#d63a34',gx=-40.4; for(const [a,b] of [[53.4,56.4]]) { for(const z of [a,b]) rod('solid',[gx,y,z],[gx,y+2.1,z],.07,R,6); for(const h of [.3,1.1,1.95]) rod('solid',[gx,y+h,a],[gx,y+h,b],.045,R,5); for(let z=a+.3;z<b;z+=.3) rod('solid',[gx,y+.3,z],[gx,y+1.95,z],.025,R,4); }
     for(const x of [-39,-37.2]) { bake('solid',new THREE.CylinderGeometry(.09,.12,.85,8),M(x,y+.42,56.6),'#e2542c'); bake('solid',new THREE.CylinderGeometry(.108,.112,.14,8),M(x,y+.5,56.6),'#f4f1ea'); } }
   // 골목 건너 회색 철판 울타리
-  for (const [a,b] of [[[-78,53.5],[-44,66]],[[-44,66],[24,90]]]) { const L=Math.hypot(b[0]-a[0],b[1]-a[1]),m=Math.round(L/1.1),r=Math.atan2(-(b[1]-a[1]),b[0]-a[0]); for(let k=0;k<m;k++){const t=(k+.5)/m,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t,y=baseH(x,z); box('solid',x,y+1,z,L/m-.04,2.1,.05,['#8d9397','#868c90','#959b9e'][k%3],r); } }
+  for (const [a,b] of [[[-70,64.5],[-41,66.5]],[[-41,66.5],[24,90]]]) { const L=Math.hypot(b[0]-a[0],b[1]-a[1]),m=Math.round(L/1.1),r=Math.atan2(-(b[1]-a[1]),b[0]-a[0]); for(let k=0;k<m;k++){const t=(k+.5)/m,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t,y=baseH(x,z); box('solid',x,y+1,z,L/m-.04,2.1,.05,['#8d9397','#868c90','#959b9e'][k%3],r); } }
   // 뒤편 길: 장미 덩굴 울타리
   for (let x=-31;x<44;x+=1.5) { const y=baseH(x,-80.4),r=.5+rnd()*.3; bake('solid',new THREE.IcosahedronGeometry(1,1),M(x,y+.75+rnd()*.5,-80.35,rnd()*6,0,0,r*1.25,r,.42),rnd()>.5?'#457f3b':'#548f45'); for(let q=0;q<4;q++) bake('solid',new THREE.IcosahedronGeometry(.085+rnd()*.05,0),M(x+(rnd()-.5)*1.5,y+.6+rnd()*1.1,-80.82-rnd()*.12),rnd()>.35?'#d8264a':'#e8557a'); }
   poles([[-40,-85.6],[-14,-85.2],[12,-84.9],[38,-84.6],[56,-84.4]],8.4);
