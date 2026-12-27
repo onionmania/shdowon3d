@@ -200,7 +200,7 @@ MK=[];DIM=[]
 def quad(c,l,x,y,th):
     d=[round(l*S*100),round(x*S*100),'wyr'.index(y)]
     if d not in DIM: DIM.append(d)
-    a=tf(c); b=tf((c[0]+math.cos(th),c[1]+math.sin(th))); MK.extend(r1(a)+[round(math.degrees(math.atan2(b[0]-a[0],b[1]-a[1])))%180,DIM.index(d)])
+    a=tf(c); b=tf((c[0]+math.cos(th),c[1]+math.sin(th))); MK.extend([round(a[0]*100),round(a[1]*100),round(math.degrees(math.atan2(b[0]-a[0],b[1]-a[1]))*10)%1800,DIM.index(d)])
 def at(l,s): 
     p=l.interpolate(s); q=l.interpolate(min(l.length,s+.5)); o=l.interpolate(max(0,s-.5)); return (p.x,p.y),math.atan2(q.y-o.y,q.x-o.x)
 others=[(k,l.buffer(w/2+.8),k.get('name')) for k,l,w in R]; otree=STRtree([o[1] for o in others])
