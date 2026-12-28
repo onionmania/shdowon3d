@@ -103,8 +103,8 @@ function moveDoors(dt) { for(const d of doors) { const want=mode==='walk'&&low()
 function resize() { const w=innerWidth,h=innerHeight; renderer.setSize(w,h,false); cam.aspect=w/h; cam.fov=w<h?56:45; cam.updateProjectionMatrix(); if(mode==='sky'&&!sel) goal.dist=viewDist(); }
 let sel=null; const townDist=()=>innerWidth<innerHeight?1500:1080;
 
-function toSky() { mode='sky'; if(riding) ride(false); for(const f of HOOK.exit) f(); game=null; sel=null; ins=false; star.visible=beam.visible=hero.visible=blob.visible=false; for(const i of ['head','tools','dock','tags']) $(i).hidden=false; $('walk').hidden=true; $('info').hidden=true; Object.assign(goal,{tx:3,ty:2,tz:-2,pitch:.56,dist:viewDist()}); orbit.dist=Math.min(orbit.dist,60); orbit.tx=me.x; orbit.tz=me.z; show(); mkTags(); $('floors').hidden=false; }
-function toWalk(x,z,yaw,f=-1) { mode='walk'; ins=f>=0; skyF=0; markF(); cur=ins?f:0; need(cur); if(!IN.st.length) buildStairs(world.imats,scene); me.x=x; me.z=z; me.air=false; me.spd=0; me.y=ins?floorY(f):groundH(x,z); look.d=look[ins?'di':'do']; camD=ins?1.5:look.d; cam.position.set(x,me.y+1.7,z); shown=''; show(); light(ins?1:0); me.vy=0; me.face=look.yaw=yaw; look.pitch=ins?.2:.24; hero.visible=blob.visible=true; for(const i of ['head','tools','dock','tags','info','floors']) $(i).hidden=true; $('walk').hidden=false; $('quest').hidden=!game; $('skip').hidden=!(game&&game.practice); $('view').focus({preventScroll:true}); }
+function toSky() { mode='sky'; if(riding) ride(false); if(flying) fly(false); for(const f of HOOK.exit) f(); game=null; sel=null; ins=false; star.visible=beam.visible=hero.visible=blob.visible=false; for(const i of ['head','tools','dock','tags']) $(i).hidden=false; $('walk').hidden=true; $('info').hidden=true; Object.assign(goal,{tx:3,ty:2,tz:-2,pitch:.56,dist:viewDist()}); orbit.dist=Math.min(orbit.dist,60); orbit.tx=me.x; orbit.tz=me.z; show(); mkTags(); $('floors').hidden=false; }
+function toWalk(x,z,yaw,f=-1) { if(flying) fly(false); mode='walk'; ins=f>=0; skyF=0; markF(); cur=ins?f:0; need(cur); if(!IN.st.length) buildStairs(world.imats,scene); me.x=x; me.z=z; me.air=false; me.spd=0; me.y=ins?floorY(f):groundH(x,z); look.d=look[ins?'di':'do']; camD=ins?1.5:look.d; cam.position.set(x,me.y+1.7,z); shown=''; show(); light(ins?1:0); me.vy=0; me.face=look.yaw=yaw; look.pitch=ins?.2:.24; hero.visible=blob.visible=true; for(const i of ['head','tools','dock','tags','info','floors']) $(i).hidden=true; $('walk').hidden=false; $('quest').hidden=!game; $('skip').hidden=!(game&&game.practice); $('view').focus({preventScroll:true}); }
 
 /* ── 이름표 ── */
 let tags=[];
@@ -125,17 +125,18 @@ const view=$('view'), ptr=new Map(); let pinch=0;
 view.addEventListener('pointerdown',e=>{view.setPointerCapture(e.pointerId); ptr.set(e.pointerId,[e.clientX,e.clientY]); orbit.auto=false; touched=performance.now(); view.focus({preventScroll:true});});
 view.addEventListener('pointermove',e=>{const o=ptr.get(e.pointerId); if(!o) return; const dx=e.clientX-o[0],dy=e.clientY-o[1]; ptr.set(e.pointerId,[e.clientX,e.clientY]); touched=performance.now();
   if(ptr.size===2&&mode==='sky'){const [a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]); if(pinch) zoom(pinch/d); pinch=d; return;}
-  if(mode==='sky'){goal.yaw-=dx*.006; goal.pitch=Math.min(1.45,Math.max(.12,goal.pitch+dy*.005));} else {look.yaw-=dx*.0055; look.pitch=Math.min(1.1,Math.max(-.25,look.pitch+dy*.004));}});
+  if(mode==='sky'){goal.yaw-=dx*.006; goal.pitch=Math.min(1.45,Math.max(.12,goal.pitch+dy*.005));} else {look.yaw-=dx*.0055; look.pitch=Math.min(flying?1.45:1.1,Math.max(flying?-.6:-.25,look.pitch+dy*.004));}});
 for (const n of ['pointerup','pointercancel']) view.addEventListener(n,e=>{ptr.delete(e.pointerId); pinch=0;});
-const zoom=f=>{ if(mode==='sky') goal.dist=Math.min(skyF<0?1700:260,Math.max(22,goal.dist*f)); else {const k=ins?'di':'do'; look[k]=Math.min(ins?6:12,Math.max(ins?1.8:3,look[k]*f));} };
+const zoom=f=>{ if(mode==='sky') goal.dist=Math.min(skyF<0?1700:260,Math.max(22,goal.dist*f)); else {const k=ins?'di':'do'; look[k]=Math.min(ins?6:flying?40:12,Math.max(ins?1.8:3,look[k]*f));} };
 view.addEventListener('wheel',e=>{e.preventDefault(); zoom(Math.exp(e.deltaY*.0011));},{passive:false});
 const MAPK={ArrowUp:'f',KeyW:'f',ArrowDown:'b',KeyS:'b',ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r',ShiftLeft:'run',ShiftRight:'run'};
-addEventListener('keydown',e=>{ if(mode!=='walk'||!$('modal').hidden) return; if(MAPK[e.code]){key[MAPK[e.code]]=1;e.preventDefault();} if(e.code==='Space'&&e.target.tagName!=='BUTTON'){jump();e.preventDefault();} if(e.code==='KeyE'&&todo){todo();e.preventDefault();} if(e.code==='Escape') toSky(); });
-addEventListener('keyup',e=>{ if(MAPK[e.code]) key[MAPK[e.code]]=0; }); addEventListener('blur',()=>{for(const k in key) key[k]=0;});
+addEventListener('keydown',e=>{ if(mode!=='walk'||!$('modal').hidden) return; if(MAPK[e.code]){key[MAPK[e.code]]=1;e.preventDefault();} if(e.code==='Space'&&(flying||e.target.tagName!=='BUTTON')){flying?key.up=1:jump();e.preventDefault();} if(e.code==='KeyC'&&flying) key.down=1; if(e.code==='KeyF'&&!$('fly').hidden) fly(!flying); if(e.code==='KeyE'&&todo){todo();e.preventDefault();} if(e.code==='Escape') toSky(); });
+addEventListener('keyup',e=>{ if(MAPK[e.code]) key[MAPK[e.code]]=0; if(e.code==='Space') key.up=0; if(e.code==='KeyC') key.down=0; }); addEventListener('blur',()=>{for(const k in key) key[k]=0;});
 { const s=$('stick'),n=s.firstElementChild; let id=null; const mv=e=>{const r=s.getBoundingClientRect(),R=r.width/2; let x=(e.clientX-r.left-R)/R,y=(e.clientY-r.top-R)/R; const l=Math.hypot(x,y); if(l>1){x/=l;y/=l;} stick.x=x;stick.y=y; n.style.transform=`translate(${x*R*.6}px,${y*R*.6}px)`;};
   s.addEventListener('pointerdown',e=>{id=e.pointerId;s.setPointerCapture(id);mv(e);}); s.addEventListener('pointermove',e=>{if(e.pointerId===id)mv(e);}); for(const q of ['pointerup','pointercancel']) s.addEventListener(q,()=>{id=null;stick.x=stick.y=0;n.style.transform='';}); }
-const jump=()=>{ if(!me.air){me.vy=6.2;me.air=true;} };
+const jump=()=>{ if(!flying&&!me.air){me.vy=6.2;me.air=true;} };
 $('jump').addEventListener('pointerdown',e=>{e.preventDefault();jump();}); $('jump').addEventListener('click',e=>{if(e.detail===0)jump();});
+for(const [id,k] of [['jump','up'],['down','down']]) { const b=$(id); b.addEventListener('pointerdown',e=>{ if(!flying) return; e.preventDefault(); b.setPointerCapture(e.pointerId); key[k]=1; }); for(const q of ['pointerup','pointercancel','lostpointercapture']) b.addEventListener(q,()=>key[k]=0); b.addEventListener('contextmenu',e=>e.preventDefault()); }
 
 /* ── 창 ── */
 function modal(t,p,btns) { for(const o of $('modal').querySelectorAll('.paths,.pk,.bigart')) o.remove(); $('mT').textContent=t; $('mP').textContent=p; $('mB').replaceChildren(...btns.map(([n,fn,main])=>{const b=document.createElement('button'); b.textContent=n; b.className=main?'go':'sub'; b.onclick=()=>{$('modal').hidden=true;fn();}; return b;})); $('modal').hidden=false; $('mB').firstElementChild.focus(); }
@@ -159,7 +160,7 @@ function found() { const s=T(); beep([660,880,1320]); game.i++; if(game.i<game.o
   modal('다 찾았어요!',msg,[['다시 하기',()=>startHunt(practice,null,kind),1],['계속 걷기',()=>{}],['하늘에서 보기',toSky]]); }
 $('skip').onclick=()=>{ if(!game) return; if(game.kind==='room'){const [x,z,,f]=doorSpot(T().r);const c=[[2.2,0],[-2.2,0],[0,2.2],[0,-2.2],[1.7,0],[-1.7,0],[0,1.7],[0,-1.7]].find(([a,b])=>{need(f);return !inBlocked(x+a,z+b,floorY(f))&&!roomAt(f,x+a,z+b);})??[0,0];toWalk(x+c[0],z+c[1],Math.atan2(c[0],c[1]),f);return;} const s=SPOTS[game.order[game.i]]; if(s[4]>=0){toWalk(s[0],s[1]+.1,0,s[4]);return;} if(ins) toWalk(11.5,2,0); for(const [dx,dz] of [[0,3],[3,0],[-3,0],[0,-3],[2,2],[0,2]]) if(!blocked(s[0]+dx,s[1]+dz)){me.x=s[0]+dx;me.z=s[1]+dz;me.y=groundH(me.x,me.z);look.yaw=me.face=Math.atan2(dx,dz);break;} $('view').focus({preventScroll:true}); };
 
-$('bWalk').onclick=()=>modal('어디서 출발할까요?','문으로 다가가면 자동으로 열려요. 그대로 걸어서 드나들 수 있어요.',[['운동장에서',()=>{game=null;toWalk(11.5,3,0);},1],['학교 안에서',()=>{game=null;toWalk(...GATES[0].inn,0);},1],['교문 밖 동네에서',()=>{game=null;toWalk(58.8,-20.8,-Math.PI/2);},1],['닫기',()=>{}]]); $('bHunt').onclick=huntMenu; $('exit').onclick=toSky; $('iNo').onclick=()=>{sel=null;$('info').hidden=true;if(!skyF)Object.assign(goal,{tx:3,ty:2,tz:-2,dist:viewDist()});else if(skyF<0)Object.assign(goal,{tx:120,ty:0,tz:-90,pitch:.86,dist:townDist()});}; $('iIn').onclick=()=>{game=null;toWalk(...INN[sel.id]);}; $('iGo').onclick=()=>{game=null;toWalk(...(sel.room?doorSpot(sel.room):sel.go));};
+$('bWalk').onclick=()=>modal('어디서 출발할까요?','문으로 다가가면 자동으로 열려요. 그대로 걸어서 드나들 수 있어요.',[['운동장에서',()=>{game=null;toWalk(11.5,3,0);},1],['하늘을 날아서',()=>{game=null;toWalk(11.5,3,0);fly(true);},1],['학교 안에서',()=>{game=null;toWalk(...GATES[0].inn,0);},1],['교문 밖 동네에서',()=>{game=null;toWalk(58.8,-20.8,-Math.PI/2);},1],['닫기',()=>{}]]); $('bHunt').onclick=huntMenu; $('exit').onclick=toSky; $('iNo').onclick=()=>{sel=null;$('info').hidden=true;if(!skyF)Object.assign(goal,{tx:3,ty:2,tz:-2,dist:viewDist()});else if(skyF<0)Object.assign(goal,{tx:120,ty:0,tz:-90,pitch:.86,dist:townDist()});}; $('iIn').onclick=()=>{game=null;toWalk(...INN[sel.id]);}; $('iGo').onclick=()=>{game=null;toWalk(...(sel.room?doorSpot(sel.room):sel.go));};
 
 
 /* ── 작은 지도 ── */
@@ -182,10 +183,27 @@ $('act').onclick=()=>todo?.();
 let riding=false, bikeM=null; $('ride').onclick=()=>ride(!riding);
 function ride(on) { if(on&&ins) return; riding=on; if(on&&!bikeM) { bikeM=TOWN.bike(); scene.add(bikeM); } $('ride').textContent=on?'자전거에서 내리기':'자전거 타기'; $('ride').setAttribute('aria-pressed',on); if(bikeM) bikeM.visible=on; if(on) pop('안전모 쓰고 출발!'); }
 
+/* ── 날기 ── 바깥에서만. 건물에 닿으면 저절로 넘어간다 */
+let flying=false; const TOP=220;
+const landable=(x,z)=>!inFoot(x,z)&&!blocked(x,z);
+function fly(on) { if(on===flying||on&&(ins||mode!=='walk')) return; flying=on; key.up=key.down=0; if(on&&riding) ride(false);
+  if(on) { me.y+=12; look.do0=look.do; look.d=look.do=11; look.pitch=.42; pop('날아라!'); }
+  else { look.do=look.do0??6.4; look.pitch=Math.min(look.pitch,.5); me.vy=0; me.air=true; if(mode==='walk'&&!landable(me.x,me.z)) find: for(let r=1;r<80;r+=1) for(let a=0;a<6.28;a+=.25) { const x=me.x+Math.cos(a)*r, z=me.z+Math.sin(a)*r; if(landable(x,z)) { me.x=x; me.z=z; break find; } } }
+  $('walk').classList.toggle('flying',on); $('down').hidden=!on; $('jump').textContent=on?'▲ 올라가기':'점프'; $('fly').textContent=on?'착륙하기':'날기'; $('fly').setAttribute('aria-pressed',on); }
+$('fly').onclick=()=>fly(!flying);
+function stepFly(dt,ix,iz,l) {
+  const low=groundH(me.x,me.z)+1.5, v=(22+Math.min(me.y,120)*.45)*(key.run?2:1); let want=0;
+  if(l>.12) { want=v*Math.min(1,l); const dir=Math.atan2(-ix,-iz)+look.yaw; me.face=lerpA(me.face,dir,1-Math.exp(-12*dt)); me.dir=dir; if(performance.now()-touched>1200&&!ptr.size) look.yaw+=-ix/Math.max(1,l)*dt*.9; }
+  me.spd+=(want-me.spd)*(1-Math.exp(-6*dt)); if(me.spd>.05) { me.x=Math.max(-600,Math.min(900,me.x-Math.sin(me.dir)*me.spd*dt)); me.z=Math.max(-900,Math.min(600,me.z-Math.cos(me.dir)*me.spd*dt)); }
+  me.y+=((key.up?1:0)-(key.down?1:0))*24*dt; { const ax=want?-Math.sin(me.dir)*me.spd*.45:0, az=want?-Math.cos(me.dir)*me.spd*.45:0; if([0,.5,1].some(k=>hitCam(me.x+ax*k,me.y-.6,me.z+az*k))) me.y+=55*dt; } me.y=Math.max(low,Math.min(TOP,me.y)); me.vy=0; me.air=true;
+  limb['l-1'].rotation.x=limb.l1.rotation.x=.25; limb['a-1'].rotation.x=limb.a1.rotation.x=2.9; hero.position.set(me.x,me.y,me.z); hero.rotation.y=me.face; blob.position.set(me.x,groundH(me.x,me.z)+.03,me.z); blob.scale.setScalar(.4);
+  show(); marks.forEach(m=>m.visible=false); size+=(1-size)*(1-Math.exp(-5*dt)); look.d+=(look.do-look.d)*(1-Math.exp(-4*dt)); }
+
 /* ── 움직임 ── */
 const lerpA=(a,b,t)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;
 function stepWalk(dt) {
   let ix=(key.r?1:0)-(key.l?1:0)+stick.x, iz=(key.b?1:0)-(key.f?1:0)+stick.y; if(noInput||HOOK.frozen()) ix=iz=0; const l=Math.hypot(ix,iz); let want=0;
+  const canFly=!ins&&!game&&!HOOK.split&&$('strip').hidden&&$('mpBar').hidden; $('fly').hidden=!canFly; if(flying&&!canFly) fly(false); if(flying) { $('ride').hidden=true; for(const f of HOOK.step) f(dt); stepFly(dt,ix,iz,l); return; }
   if (l>.12) { const a=Math.min(1,l); want=(key.run?9.5:stick.x||stick.y?3+a*5:5.6)*(a)*(ins?.8:riding?1.9:1)*HOOK.speed(); const dir=Math.atan2(-ix,-iz)+look.yaw; me.face=lerpA(me.face,dir,1-Math.exp(-12*dt)); me.dir=dir; if(performance.now()-touched>1200&&!ptr.size) look.yaw+=-ix/Math.max(1,l)*dt*.9; }
   me.spd+=(want-me.spd)*(1-Math.exp(-10*dt));
   if (me.spd>.05) { const n=Math.ceil(me.spd*dt/.2); for(let k=0;k<n;k++){ const d=me.spd*dt/n, dx=-Math.sin(me.dir)*d, dz=-Math.cos(me.dir)*d, ok=(x,z)=>!Bl(x,z)&&Hh(x,z)-me.y<.55; if(ok(me.x+dx,me.z+dz)){me.x+=dx;me.z+=dz;} else if(ok(me.x+dx,me.z)) me.x+=dx; else if(ok(me.x,me.z+dz)) me.z+=dz; } }
@@ -210,7 +228,7 @@ const hitU=(x,y,z)=>{ if(ins&&cur>0) return hitIn(x,y,z); if(y<PLAZA+DOOR_H-.08&
 let camD=6.4, lift=0, size=1;
 function moveCam(dt) {
   if (mode==='sky') { if(orbit.auto) goal.yaw+=dt*.05; const k=1-Math.exp(-5*dt); for(const q of ['yaw','pitch','dist','tx','ty','tz']) orbit[q]+=(goal[q]-orbit[q])*k; const c=Math.cos(orbit.pitch); cam.position.set(orbit.tx+Math.sin(orbit.yaw)*c*orbit.dist,orbit.ty+Math.sin(orbit.pitch)*orbit.dist,orbit.tz+Math.cos(orbit.yaw)*c*orbit.dist); const P=cam.position, over=[...BLOCKS,TOWER,LINK,GYM].some(b=>P.x>b[0]-4&&P.x<b[2]+4&&P.z>b[1]-4&&P.z<b[3]+4); lift+=((over?Math.max(0,ROOF+6-P.y):0)-lift)*k; if(!skyF) P.y=Math.max(P.y+lift,4); { const far=orbit.dist>300; scene.fog.near=far?orbit.dist*1.1:170; scene.fog.far=far?orbit.dist+1500:620; } cam.lookAt(orbit.tx,orbit.ty,orbit.tz); }
-  else { scene.fog.near=170; scene.fog.far=620; const hx=me.x,hy=me.y+1.55+(1-size)*.85,hz=me.z,c=Math.cos(look.pitch),vx=Math.sin(look.yaw)*c,vy=Math.sin(look.pitch),vz=Math.cos(look.yaw)*c; let d=look.d; for(let s=.6;s<=look.d;s+=.12) if(hitU(hx+vx*s,hy+vy*s,hz+vz*s)){d=Math.max(ins?.55:.9,s-(ins?.14:.35));break;} camD=d<camD?d:camD+(d-camD)*(1-Math.exp(-4*dt)); cam.position.set(hx+vx*camD,hy+vy*camD,hz+vz*camD); cam.lookAt(hx,hy+.25,hz); hero.visible=camD>(ins?1.75:1.1); hero.scale.setScalar(size); show(); { const k=(ins&&cur>0||inFoot(cam.position.x,cam.position.z))?1:0; if(Math.abs(k-inK)>.002) light(inK+(k-inK)*(1-Math.exp(-3.5*dt))); } }
+  else { const hi=flying?me.y:0; scene.fog.near=170+hi*4; scene.fog.far=620+hi*10; const hx=me.x,hy=me.y+1.55+(1-size)*.85,hz=me.z,c=Math.cos(look.pitch),vx=Math.sin(look.yaw)*c,vy=Math.sin(look.pitch),vz=Math.cos(look.yaw)*c; let d=look.d; for(let s=.6;!flying&&s<=look.d;s+=.12) if(hitU(hx+vx*s,hy+vy*s,hz+vz*s)){d=Math.max(ins?.55:.9,s-(ins?.14:.35));break;} camD=d<camD?d:camD+(d-camD)*(1-Math.exp(-4*dt)); cam.position.set(hx+vx*camD,hy+vy*camD,hz+vz*camD); cam.lookAt(hx,hy+.25,hz); hero.visible=camD>(ins?1.75:1.1); hero.scale.setScalar(size); show(); { const k=(ins&&cur>0||inFoot(cam.position.x,cam.position.z))?1:0; if(Math.abs(k-inK)>.002) light(inK+(k-inK)*(1-Math.exp(-3.5*dt))); } }
   sky.position.copy(cam.position); followSun();
 }
 function waveFlags(t) { for(const [i,f] of world.flags.entries()){const p=f.geometry.attributes.position; for(let k=0;k<p.count;k++){const x=p.getX(k); p.setZ(k,Math.sin(x*3.4-t*4.2+i)*.13*x);} p.needsUpdate=true; f.geometry.computeVertexNormals();} }
@@ -220,7 +238,7 @@ function setCtx(c) { Object.assign(me,c.me); Object.assign(look,c.look); ins=c.i
 let last=0, hud=0, slow=0, frames=0;
 function frame(dt,now) { if(HOOK.split) { HOOK.split(dt,now); return; } for(const f of HOOK.frame) f(dt,now); if(!$('modal').hidden) dt=Math.min(dt,.05); if(mode==='walk'&&$('modal').hidden) stepWalk(dt); moveCam(dt); moveDoors(dt); if(!calm) waveFlags(now/1000); world.clouds.rotation.y+=calm?0:dt*.002;
   hud-=dt; if(mode==='walk'&&hud<=0){hud=.1;drawMap();whereAmI(); if(game){const s=T(),d=Math.hypot(me.x-s.x,me.z-s.z)+(s.f<0?(ins?30:0):ins?Math.abs(s.f-cur)*22:30),h=Math.max(.04,1-d/(game.kind==='town'?420:85)),i=$('heat').firstElementChild; i.style.width=h*100+'%'; i.style.background=h>.86?'#e23f2c':h>.68?'#f28a2b':h>.45?'#f0c23a':'#5aa9dc'; $('heatT').textContent=h>.86?'바로 근처예요!':h>.68?'가까워요':h>.45?'조금 더 가 봐요':'아직 멀어요'; $('qN').textContent=`${game.practice?'연습 ':game.kind==='room'?'교실 ':'보물 '}${game.i+1}/${game.order.length}`; $('qT').textContent=fmt(game.t);}}
-  TOWN.tick(dt,mode==='walk'?me.x:orbit.tx,mode==='walk'?me.z:orbit.tz,mode==='walk',mode==='sky'&&(skyF<0||orbit.dist>300),mode==='walk'&&!ins?me:null);
+  TOWN.tick(dt,mode==='walk'?me.x:orbit.tx,mode==='walk'?me.z:orbit.tz,mode==='walk'&&!flying,mode==='sky'&&(skyF<0||orbit.dist>300)||flying&&me.y>70,mode==='walk'&&!ins&&!flying?me:null);
   renderer.render(scene,cam); if(mode==='sky') placeTags(); }
 function loop(now) { requestAnimationFrame(loop); const raw=(now-last)/1000; last=now; if(raw>.03&&raw<.5) slow++; if(++frames===90){ if(slow>45&&ratio>1){ratio=Math.max(1,ratio-.35);renderer.setPixelRatio(ratio);resize();} slow=frames=0; } frame(Math.min(raw,.05),now); }
 

@@ -49,10 +49,13 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 #stick{position:absolute;left:calc(max(14px,env(safe-area-inset-left)) + 8px);bottom:calc(max(14px,env(safe-area-inset-bottom)) + 10px);width:128px;height:128px;border-radius:50%;background:rgba(255,255,255,.35);border:3px solid rgba(255,255,255,.8);pointer-events:auto;touch-action:none}
 #stick i{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px;border-radius:50%;background:#fff;box-shadow:0 3px 10px rgba(40,25,15,.3)}
 #jump{position:absolute;right:calc(max(14px,env(safe-area-inset-right)) + 8px);bottom:calc(max(14px,env(safe-area-inset-bottom)) + 24px);width:92px;height:92px;border-radius:50%;background:var(--sun);font-weight:800;font-size:22px;box-shadow:0 5px 0 #c98416,0 8px 18px rgba(40,25,15,.3);touch-action:none}
+#down{position:absolute;right:calc(max(14px,env(safe-area-inset-right)) + 8px);bottom:calc(max(14px,env(safe-area-inset-bottom)) + 128px);width:92px;height:64px;border-radius:32px;background:#fff;font-weight:800;font-size:15px;box-shadow:0 4px 12px rgba(40,25,15,.3);touch-action:none}
+#fly{position:absolute;left:max(14px,env(safe-area-inset-left));top:calc(max(14px,env(safe-area-inset-top)) + 108px);background:rgba(255,255,255,.94);border-radius:22px;padding:0 16px;font-weight:700;box-shadow:0 2px 10px rgba(40,25,15,.2)}#fly[aria-pressed=true]{background:var(--sun)}
+#walk.flying #jump{font-size:15px}
 #jump:active{transform:translateY(4px);box-shadow:0 1px 0 #c98416}
 #keys{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);color:#fff;font-weight:700;text-shadow:0 1px 6px rgba(20,20,20,.8);white-space:nowrap;margin:0}
 @media(any-pointer:coarse){#keys{display:none}}
-@media not all and (any-pointer:coarse){#stick,#jump{display:none!important}}
+@media not all and (any-pointer:coarse){#stick,#jump,#down{display:none!important}}
 #modal{z-index:6;position:fixed;inset:0;display:grid;place-items:center;background:rgba(51,35,27,.45);padding:18px;pointer-events:auto}
 #modal .card{width:min(430px,100%);padding:24px;max-height:100%;overflow:auto}
 #modal h2{font-size:34px;color:var(--brick)}#modal p{margin:10px 0 16px}
@@ -116,8 +119,8 @@ body:has(#split:not([hidden])) #ui{z-index:2}body:has(#split:not([hidden])) #her
     <button id="exit">하늘에서 보기</button><div id="map"><canvas width="340" height="340"></canvas></div><div id="here" class="j"></div>
     <div id="quest" class="card" hidden><div class="j"><span id="qN"></span><span id="qT"></span></div><div id="hint"></div><div id="heat"><i></i></div><div id="heatT"></div><button id="skip" hidden>보물 앞으로 이동</button></div>
     <button id="walkMood" aria-label="분위기 바꾸기">분위기</button>
-    <div id="stick" aria-hidden="true"><i></i></div><button id="jump">점프</button><button id="act" hidden></button><button id="ride" aria-pressed="false" hidden>자전거 타기</button>
-    <p id="keys">방향키·WASD 걷기 · Shift 달리기 · Space 점프 · E 승강기 · 마우스로 끌어 둘러보기</p>
+    <div id="stick" aria-hidden="true"><i></i></div><button id="jump">점프</button><button id="down" hidden>▼ 내려가기</button><button id="fly" aria-pressed="false" hidden>날기</button><button id="act" hidden></button><button id="ride" aria-pressed="false" hidden>자전거 타기</button>
+    <p id="keys">방향키·WASD 걷기 · Shift 달리기 · Space 점프 · F 날기(Space 위, C 아래) · E 승강기 · 마우스로 끌어 둘러보기</p>
   </div>
   <button id="mpBar" hidden></button>
   <div id="strip" hidden></div>
