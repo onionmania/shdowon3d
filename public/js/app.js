@@ -139,7 +139,10 @@ addEventListener('keyup',e=>{ if(MAPK[e.code]) key[MAPK[e.code]]=0; if(e.code===
   s.addEventListener('pointerdown',e=>{id=e.pointerId;s.setPointerCapture(id);mv(e);}); s.addEventListener('pointermove',e=>{if(e.pointerId===id)mv(e);}); for(const q of ['pointerup','pointercancel']) s.addEventListener(q,()=>{id=null;stick.x=stick.y=0;n.style.transform='';}); }
 const jump=()=>{ if(!flying&&!me.air){me.vy=6.2;me.air=true;} };
 $('jump').addEventListener('pointerdown',e=>{e.preventDefault();jump();}); $('jump').addEventListener('click',e=>{if(e.detail===0)jump();});
-for(const [id,k] of [['jump','up'],['down','down']]) { const b=$(id); b.addEventListener('pointerdown',e=>{ if(!flying) return; e.preventDefault(); b.setPointerCapture(e.pointerId); key[k]=1; }); for(const q of ['pointerup','pointercancel','lostpointercapture']) b.addEventListener(q,()=>key[k]=0); b.addEventListener('contextmenu',e=>e.preventDefault()); }
+// 높이 막대: 위쪽을 누르면 위로, 아래쪽은 아래로. 누른 채 밀어서 바꿀 수 있다
+const liftSet=k=>{ key.up=k==='up'?1:0; key.down=k==='down'?1:0; for(const e of $('lift').children) e.classList.toggle('on',e.dataset.k===k); };
+{ const b=$('lift'); let id=null; const at=e=>{ const r=b.getBoundingClientRect(); liftSet(e.clientY<r.top+r.height/2?'up':'down'); };
+  b.addEventListener('pointerdown',e=>{ e.preventDefault(); id=e.pointerId; b.setPointerCapture(id); at(e); }); b.addEventListener('pointermove',e=>{ if(e.pointerId===id) at(e); }); for(const q of ['pointerup','pointercancel','lostpointercapture']) b.addEventListener(q,e=>{ if(e.pointerId===id) { id=null; liftSet(''); } }); b.addEventListener('contextmenu',e=>e.preventDefault()); }
 
 /* ── 창 ── */
 function modal(t,p,btns) { for(const o of $('modal').querySelectorAll('.paths,.pk,.bigart')) o.remove(); $('mT').textContent=t; $('mP').textContent=p; $('mB').replaceChildren(...btns.map(([n,fn,main])=>{const b=document.createElement('button'); b.textContent=n; b.className=main?'go':'sub'; b.onclick=()=>{$('modal').hidden=true;fn();}; return b;})); $('modal').hidden=false; $('mB').firstElementChild.focus(); }
@@ -189,10 +192,10 @@ function ride(on) { if(on&&ins) return; riding=on; if(on&&!bikeM) { bikeM=TOWN.b
 /* ── 날기 ── 바깥에서만. 건물에 닿으면 저절로 넘어간다 */
 let flying=false; const TOP=220;
 const landable=(x,z)=>!inFoot(x,z)&&!blocked(x,z);
-function fly(on) { if(on===flying||on&&(ins||mode!=='walk')) return; flying=on; key.up=key.down=0; if(on&&riding) ride(false);
+function fly(on) { if(on===flying||on&&(ins||mode!=='walk')) return; flying=on; liftSet(''); if(on&&riding) ride(false);
   if(on) { me.y+=12; look.do0=look.do; look.d=look.do=11; look.pitch=.42; pop('날아라!'); }
   else { look.do=look.do0??6.4; look.pitch=Math.min(look.pitch,.5); me.vy=0; me.air=true; if(mode==='walk'&&!landable(me.x,me.z)) find: for(let r=1;r<80;r+=1) for(let a=0;a<6.28;a+=.25) { const x=me.x+Math.cos(a)*r, z=me.z+Math.sin(a)*r; if(landable(x,z)) { me.x=x; me.z=z; break find; } } }
-  $('walk').classList.toggle('flying',on); $('down').hidden=!on; $('jump').textContent=on?'▲ 올라가기':'점프'; $('fly').textContent=on?'착륙하기':'날기'; $('fly').setAttribute('aria-pressed',on); }
+  $('lift').hidden=!on; $('jump').hidden=on; $('fly').textContent=on?'착륙하기':'날기'; $('fly').setAttribute('aria-pressed',on); }
 $('fly').onclick=()=>fly(!flying);
 function stepFly(dt,ix,iz,l) {
   const low=groundH(me.x,me.z)+1.5, v=(22+Math.min(me.y,120)*.45)*(key.run?2:1); let want=0;
