@@ -14,6 +14,7 @@ const TOWN=(()=>{
 
   /* ── 건물 ── */
   const B=D.b.map(r=>{ let x=r[3],z=r[4]; const p=[[x/10,z/10]]; for(let i=5;i<r.length;i+=2){x+=r[i];z+=r[i+1];p.push([x/10,z/10]);} const t=TYPE[r[0]]; return {p,t,fl:r[1],m:r[2],names:[]}; });
+  for(const [rc,...r] of D.barn) { const p=[]; for(let i=0;i<r.length;i+=2) p.push([r[i]/10,r[i+1]/10]); B.push({p,t:'shed',fl:1,m:0,names:[],rc}); }   // 학교 옆 농지의 창고
   // 이름 있는 가게를 가장 가까운 건물에 맡긴다
   const EN=(e,n)=>{const a=e-93,b=n+15;return [56+1.123*(a*.6147-b*.7888),-80+1.123*(-a*.7888-b*.6147)];};
   for(const [e,n,name,kind,bg,fg] of TOWNSIGN) { const [x,z]=EN(e,n); let m=26,t=null; for(const b of B) { if(kind!=='a'&&!b.m||kind==='a'&&b.t==='shed') continue; if(hyp(b.p[0][0]-x,b.p[0][1]-z)>90) continue; let d=inPoly(x,z,b.p)?0:ringD(x,z,b.p); if(kind==='a') d+=b.t==='slab'||b.t==='apt'||b.t==='school'?0:6; else d+=b.names.length*5; if(d<m){m=d;t=b;} } if(t) { t.names.push({name,kind,bg,fg,x,z}); if(t.t==='villa'&&!'ar'.includes(kind)||t.t==='shed'&&'cmfkhb'.includes(kind)) t.t='com'; } }
@@ -26,6 +27,8 @@ const TOWN=(()=>{
   for(const b of B){const X=b.p.map(q=>q[0]),Z=b.p.map(q=>q[1]);put(Math.min(...X)-1,Math.min(...Z)-1,Math.max(...X)+1,Math.max(...Z)+1,b);}
   const rect=(x0,z0,x1,z1,h=3)=>put(x0-1,z0-1,x1+1,z1+1,{p:[[x0,z0],[x1,z0],[x1,z1],[x0,z1]],h}), post=(x,z,r)=>put(x-r-1,z-r-1,x+r+1,z+r+1,{c:[x,z],r});
   for(const r of RECT) rect(...r);
+  const GH=D.gh.map(r=>{const p=[];for(let i=0;i<r.length;i+=2)p.push([r[i]/10,r[i+1]/10]);return p;});   // 비닐하우스
+  for(const p of GH){const X=p.map(q=>q[0]),Z=p.map(q=>q[1]);put(Math.min(...X)-1,Math.min(...Z)-1,Math.max(...X)+1,Math.max(...Z)+1,{p,h:3});}
   const GATEWAY=[[54,-23.5,59,-18.4],[-40.3,50,-35.6,58]];
   // 신천고가차도: 양 끝에서 올라가 수인로 위로 지나간다
   const FLY=D.fly.map(poly).map(p=>{ const L=[0]; for(let i=1;i<p.length;i++) L.push(L[i-1]+hyp(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1])); return {p,L,len:L.at(-1)}; });
@@ -109,12 +112,18 @@ const TOWN=(()=>{
         if(f>0) { const main=road||b.t==='villa'&&L>10.5||b.t==='apt'||b.t==='slab'&&L>16||b.t==='school'||b.t==='com'&&F==='com3', l=L<2.4?LAY.plain:LAY[main?F:S]; quad(c,a,bb,y,y+f*fh,u0,u0+w6,0,f,l,tc); y+=f*fh; }
         if(b.t!=='shed') quad(c,a,bb,y,y+.7,0,w6,0,.2,LAY.plain,tc); }
       const long=n===4&&(b.t==='villa'&&R()<.34||b.t==='shed');
-      if(long) { const e=[0,1,2,3].map(i=>hyp(pts[(i+1)%4][0]-pts[i][0],pts[(i+1)%4][1]-pts[i][1])), s=e[0]>=e[1]?0:1, q=[0,1,2,3].map(i=>pts[(i+s)%4]), mid=(u,v,t)=>[u[0]+(v[0]-u[0])*t,u[1]+(v[1]-u[1])*t], m0=mid(q[1],q[2],.5), m1=mid(q[3],q[0],.5), hp=b.t==='villa'?.26:.02, r0=mid(m1,m0,hp), r1=mid(m1,m0,1-hp), yb=top+(b.t==='shed'?0:.7), hh=b.t==='shed'?1.1:1.9, rc=new THREE.Color(b.t==='shed'?pick(['#3f7fb5','#5f6c74','#8a9599','#3f8a78']):pick(['#4a5d52','#6d3f35','#454a50','#51706a']));
+      if(long) { const e=[0,1,2,3].map(i=>hyp(pts[(i+1)%4][0]-pts[i][0],pts[(i+1)%4][1]-pts[i][1])), s=e[0]>=e[1]?0:1, q=[0,1,2,3].map(i=>pts[(i+s)%4]), mid=(u,v,t)=>[u[0]+(v[0]-u[0])*t,u[1]+(v[1]-u[1])*t], m0=mid(q[1],q[2],.5), m1=mid(q[3],q[0],.5), hp=b.t==='villa'?.26:.02, r0=mid(m1,m0,hp), r1=mid(m1,m0,1-hp), yb=top+(b.t==='shed'?0:.7), hh=b.t==='shed'?1.1:1.9, rc=new THREE.Color(b.rc??(b.t==='shed'?pick(['#3f7fb5','#5f6c74','#8a9599','#3f8a78']):pick(['#4a5d52','#6d3f35','#454a50','#51706a'])));
         const tri=(...v)=>{const o=c.p.length/3,A=new THREE.Vector3(...v[0]),n3=new THREE.Vector3(...v[1]).sub(A).cross(new THREE.Vector3(...v[2]).sub(A)).normalize(),fl2=(n3.x*(A.x-cx)+n3.z*(A.z-cz))*(Math.abs(n3.y)<.9?1:0)+n3.y*3<0;if(fl2)n3.negate();v.forEach(p=>{c.p.push(...p);c.n.push(n3.x,n3.y,n3.z);c.c.push(rc.r,rc.g,rc.b);c.t.push(p[0]/3,p[2]/3,LAY.plain);});for(let k=1;k<v.length-1;k++)fl2?c.i.push(o,o+k+1,o+k):c.i.push(o,o+k,o+k+1);};
         const lo=p=>[p[0],yb,p[1]],hi=p=>[p[0],yb+hh,p[1]]; tri(lo(q[0]),lo(q[1]),hi(r1),hi(r0)); tri(lo(q[2]),lo(q[3]),hi(r0),hi(r1)); tri(lo(q[1]),lo(q[2]),hi(r1)); tri(lo(q[3]),lo(q[0]),hi(r0)); }
       else { flat(c,pts,top+(b.t==='shed'?0:.12),b.t==='market'?pick(['#3f8f78','#8c9698','#4d86b4','#a7a39a']):pick(roofC)); const A=Math.abs(ar)/2, an=Math.atan2(-(pts[1][1]-pts[0][1]),pts[1][0]-pts[0][0]);
         if(A>70&&b.t!=='market'&&b.t!=='shed'&&inPoly(cx,cz,pts)) { boxW(c,cx,cz,top,3.6,3.2,2.7,an,'#d9d3c6'); if(R()<.45) boxW(c,cx+Math.cos(an)*3.4,cz-Math.sin(an)*3.4,top,1.5,1.5,1.7,an,pick(['#e7c34a','#4d8fc4','#e7c34a'])); } if(b.t==='apt'&&b.fl>12) boxW(c,cx,cz,top,9,7,4,an,'#e5e1d8'); }
     }
+    // 비닐하우스: 둥근 지붕을 띠로 나눠, 철골 자리는 조금 어둡게
+    for(const [a,b,e,d] of GH) { const cx=(a[0]+e[0])/2, cz=(a[1]+e[1])/2, c=cell(cx,cz), y0=baseH(cx,cz)-.05, L=hyp(b[0]-a[0],b[1]-a[1]), W=hyp(d[0]-a[0],d[1]-a[1]), H=Math.min(2.7,Math.max(1.5,W*.45)), n=Math.max(2,Math.round(L/1.8));
+      const at=(u,v)=>{ const t=v*Math.PI, s=(1-Math.cos(t))/2, x0=a[0]+(b[0]-a[0])*u, z0=a[1]+(b[1]-a[1])*u, x1=d[0]+(e[0]-d[0])*u, z1=d[1]+(e[1]-d[1])*u; return [x0+(x1-x0)*s, y0+Math.sin(t)*H, z0+(z1-z0)*s]; };
+      const face=(cl,...v)=>{ col.set(cl); const o=c.p.length/3, A=new THREE.Vector3(...v[0]), nn=new THREE.Vector3(...v[1]).sub(A).cross(new THREE.Vector3(...v[2]).sub(A)).normalize(), m=v.reduce((s,p)=>s.add(new THREE.Vector3(...p)),new THREE.Vector3()).divideScalar(v.length), flip=nn.x*(m.x-cx)+nn.z*(m.z-cz)+nn.y*(m.y-y0)<0; if(flip) nn.negate(); for(const p of v){c.p.push(...p);c.n.push(nn.x,nn.y,nn.z);c.c.push(col.r,col.g,col.b);c.t.push(p[0]/3,p[2]/3,LAY.plain);} for(let k=1;k<v.length-1;k++) flip?c.i.push(o,o+k+1,o+k):c.i.push(o,o+k,o+k+1); };
+      for(let i=0;i<n;i++) for(let j=0;j<8;j++) face(i%2?'#d5dee0':'#e6ecec',at(i/n,j/8),at((i+1)/n,j/8),at((i+1)/n,(j+1)/8),at(i/n,(j+1)/8));
+      for(const u of [0,1]) face('#b9c4c6',...[0,1,2,3,4,5,6,7,8].map(j=>at(u,j/8))); }
     for(const c of cells.values()) { const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(c.p,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(c.n,3)); g.setAttribute('color',new THREE.Float32BufferAttribute(c.c,3)); g.setAttribute('tx',new THREE.Float32BufferAttribute(c.t,3)); g.setIndex(c.i); const m=new THREE.Mesh(g,mat); m.castShadow=m.receiveShadow=true; G.add(m); }
   }
 
@@ -158,13 +167,14 @@ const TOWN=(()=>{
     LAYER='town';
   }
 
+
   /* ── 땅과 길 ── */
   const X0=-720,Z0=-1010,SZ=1900;
   const trace=(g,p,X,Z)=>{g.beginPath();p.forEach(([x,z],i)=>i?g.lineTo(X(x),Z(z)):g.moveTo(X(x),Z(z)));g.closePath();};
   function ground(G,detail) {
     const N=2048,k=N/SZ,X=x=>(x-X0)*k,Z=z=>(z-Z0)*k, c=canvas(N,N,g=>{ g.fillStyle='#8fb06a';g.fillRect(0,0,N,N); const f=(r,col)=>{g.fillStyle=col;trace(g,poly(r),X,Z);g.fill();};
       for(const r of D.green) f(r,'#86aa62'); for(const r of D.urban) f(r,'#c2b8aa'); for(const [,r] of D.school) f(r,'#d9c4a2'); for(const r of D.pitch) f(r,'#5f9a55'); for(const r of D.lot) f(r,'#94938f'); for(const [,r] of D.park) f(r,'#86ad5e');
-      for(const r of D.farm) { f(r,'#a98d62'); g.save(); trace(g,poly(r),X,Z); g.clip(); const p=poly(r),x=X(p[0][0]),z=Z(p[0][1]); g.translate(x,z);g.rotate(.4); for(let i=-160;i<160;i+=3){g.fillStyle=i%2?'#8fa65a':'#7d9a4c';g.fillRect(i,-200,1.4,400);} g.restore(); } });
+      for(const r of D.farm) { f(r,'#a98d62'); g.save(); trace(g,poly(r),X,Z); g.clip(); const p=poly(r),x=X(p[0][0]),z=Z(p[0][1]); g.translate(x,z);g.rotate(.4); for(let i=-160;i<160;i+=3){g.fillStyle=i%2?'#8fa65a':'#7d9a4c';g.fillRect(i,-200,1.4,400);} g.restore(); } paintPlots(g,X,Z,k); });
     const S=new THREE.Shape(); const ring=[[-1500,-1700],[1800,-1700],[1800,1500],[-1500,1500]]; ring.forEach(([x,z],i)=>i?S.lineTo(x,-z):S.moveTo(x,-z)); const hole=p=>S.holes.push(new THREE.Path(p.map(([x,z])=>new THREE.Vector2(x,-z)))); hole([[GX0+1,GZ0+1],[GX0+GS-1,GZ0+1],[GX0+GS-1,GZ0+GS-1],[GX0+1,GZ0+GS-1]]); hole(WATER);
     const g=new THREE.ShapeGeometry(S), p=g.attributes.position, u=g.attributes.uv; for(let i=0;i<p.count;i++) u.setXY(i,(p.getX(i)-X0)/SZ,1-(-p.getY(i)-Z0)/SZ); const t=tex(c); t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;
     const m=snowy(new THREE.MeshLambertMaterial({map:t}),true), f=m.onBeforeCompile; m.onBeforeCompile=q=>{ f(q); q.uniforms.dt={value:detail}; q.fragmentShader='uniform sampler2D dt;\n'+q.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n diffuseColor.rgb*=.62+.76*texture2D(dt,vMapUv*300.).r;'); }; m.customProgramCacheKey=()=>'townground';
@@ -256,7 +266,7 @@ const TOWN=(()=>{
 
   /* ── 지도 ── */
   let mapC; const MS=.8;
-  function map() { return mapC??=canvas(Math.round(SZ*MS),Math.round(SZ*MS),g=>{ const X=x=>(x-X0)*MS,Z=z=>(z-Z0)*MS,f=(p,c)=>{g.fillStyle=c;trace(g,p,X,Z);g.fill();}; g.fillStyle='#a9c987';g.fillRect(0,0,SZ*MS,SZ*MS); for(const r of D.urban)f(poly(r),'#e4ddd1'); for(const r of D.farm)f(poly(r),'#cdb98c'); for(const [,r] of D.school)f(poly(r),'#e9d9b8'); for(const p of PARK)f(p.p,'#8cc46a'); f(WATER,'#7fbcd6');
+  function map() { return mapC??=canvas(Math.round(SZ*MS),Math.round(SZ*MS),g=>{ const X=x=>(x-X0)*MS,Z=z=>(z-Z0)*MS,f=(p,c)=>{g.fillStyle=c;trace(g,p,X,Z);g.fill();}; g.fillStyle='#a9c987';g.fillRect(0,0,SZ*MS,SZ*MS); for(const r of D.urban)f(poly(r),'#e4ddd1'); for(const r of D.farm)f(poly(r),'#cdb98c'); for(const [,,r] of D.plot)f(poly(r),'#cdb98c'); for(const [,r] of D.school)f(poly(r),'#e9d9b8'); for(const p of PARK)f(p.p,'#8cc46a'); f(WATER,'#7fbcd6');
       for(const [k,c] of [['side','#d9cdbf'],['ped','#d8b99a'],['road','#ffffff'],['deck','#ffffff']]){const [v,ix]=D.s[k];g.fillStyle=g.strokeStyle=c;g.lineWidth=.6;g.beginPath();for(let i=0;i<ix.length;i+=3){for(let j=0;j<3;j++){const q=ix[i+j]*2;g[j?'lineTo':'moveTo'](X(v[q]/10),Z(v[q+1]/10));}g.closePath();}g.fill();g.stroke();}
       for(const b of B)f(b.p,{villa:'#c9a58f',com:'#e0a45c',market:'#e07a6a',apt:'#9fb4d6',slab:'#9fb4d6',school:'#c4705a',shed:'#aab3b6'}[b.t]); for(const r of RECT)f([[r[0],r[1]],[r[2],r[1]],[r[2],r[3]],[r[0],r[3]]],'#e0a45c'); f([[57.7,-90],[63.1,-90],[63.1,94],[57.7,94]],'#e7a59b'); f(SITE,'#ecd3ad'); for(const b of [...BLOCKS,GYM])f([[b[0],b[1]],[b[2],b[1]],[b[2],b[3]],[b[0],b[3]]],'#a24a30');
       g.strokeStyle='#e4574a';g.lineWidth=3;g.setLineDash([8,6]);trace(g,WALK,X,Z);g.stroke();g.setLineDash([]); for(const e of EXIT){g.fillStyle='#7fb52b';g.beginPath();g.arc(X(e.x),Z(e.z),5,0,7);g.fill();} }); }

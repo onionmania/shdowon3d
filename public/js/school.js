@@ -416,6 +416,8 @@ function town() {
 
 /* ── 바닥 그림 ── */
 const GX0=-105,GZ0=-110,GS=210;
+// 학교 옆 농지: 흙바탕 위에 밭마다 이랑을 긋는다
+function paintPlots(g,X,Z,k) { for(const [soil,row,r] of TOWNMAP.plot) { const p=[]; for(let i=0;i<r.length;i+=2) p.push([r[i]/10,r[i+1]/10]); g.save(); g.beginPath(); p.forEach(([x,z],i)=>i?g.lineTo(X(x),Z(z)):g.moveTo(X(x),Z(z))); g.closePath(); g.fillStyle=soil; g.fill(); if(row) { g.clip(); g.translate(X(p[0][0]),Z(p[0][1])); g.rotate(Math.atan2(p[1][1]-p[0][1],p[1][0]-p[0][0])); g.fillStyle=row; for(let y=-70;y<70;y+=2.1) g.fillRect(-90*k,y*k,180*k,.95*k); } g.restore(); } }
 function groundMesh() {
   const N=2048,k=N/GS, X=x=>(x-GX0)*k, Z=z=>(z-GZ0)*k;
   const c=canvas(N,N,g=>{
@@ -424,6 +426,7 @@ function groundMesh() {
     g.fillStyle='#8fb06a';g.fillRect(0,0,N,N); for(const u of TOWNMAP.urban){const p=[];for(let i=0;i<u.length;i+=2)p.push([u[i]/10,u[i+1]/10]);poly(p,'#c2b8aa');}
     // 밭이랑
     for (const [x,z,w,h,col] of [[-104,62,34,46,'#a98d62'],[-66,72,30,36,'#93a55e'],[-104,-20,26,36,'#b39468'],[-104,20,26,36,'#8fa65a'],[-30,86,46,20,'#a98d62']]) { rect(x,z,x+w,z+h,col); g.fillStyle='rgba(70,50,25,.16)'; for(let i=0;i<w;i+=1.4) g.fillRect(X(x+i),Z(z),.5*k,h*k); }
+    paintPlots(g,X,Z,k);
     rect(64,-110,105,100,'#b8b4aa'); // 길 건너
     rect(63,-110,68,105,'#b3a294'); rect(62,-32,110,-25,'#9c5b56'); for(let i=0;i<5;i++) rect(64.2,-31.4+i*1.35,66.6,-30.7+i*1.35,i%2?'#eceae3':'#e3b33a'); rect(-34,-108,56,-94,'#c0a47a'); // 건너편 골목, 뒤편 흙 주차장
     poly(SITE,'#86a862');            // 학교 안 풀밭

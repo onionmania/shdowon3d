@@ -141,6 +141,12 @@ for b in blocks:
                     elif m: add(r,'com',random.choice([2,3,3,4,4,5]))
                     else: add(r,'villa',random.choice([2,3,4,4,4,5]))
 print('osm b',nosm,'all b',len(B),'blocks',nblk)
+import farm as F
+zone=Polygon(F.ZONE).buffer(0)
+B=B[:nosm]+[b for b in B[nosm:] if not b[0].intersects(zone)]
+BARNS=[(c,Polygon(p)) for c,p in F.BARN]; BARNS=[(c,g) for c,g in BARNS if not g.intersects(road.buffer(.3)) or g.difference(road.buffer(.5)).area>.7*g.area]
+HOUSES=[p for p in F.HOUSE]
+print('farm: left',len(B),'barns',len(BARNS))
 # 벽마다 길에 닿았는지
 near_r=allroad.buffer(5.5); pr=near_r
 def edges(g,t):
@@ -256,7 +262,7 @@ for k,l,w in R:
             if 25<p[0]<215: quad(p,4.2 if s%12 else 6.1,w-.9,'r',th)
 print('zebra',nz,len(MK)//4,DIM)
 # ── 나무, 가로등, 전봇대, 자동차
-nob=unary_union([b[0].buffer(.6) for b in B]+[custom,SITE.buffer(1.5)]); nobP=prep(nob); roadP=prep(road.buffer(.2)); wat=prep(water.buffer(.3)); viewP=prep(VIEW); jn=lambda q,k:junction(q,k)
+nob=unary_union([b[0].buffer(.6) for b in B]+[custom,SITE.buffer(1.5)]+[g.buffer(.6) for c,g in BARNS]+[Polygon(p).buffer(.6) for p in HOUSES]); nobP=prep(nob); roadP=prep(road.buffer(.2)); wat=prep(water.buffer(.3)); viewP=prep(VIEW); jn=lambda q,k:junction(q,k)
 T=[];LAMP=[];CAR=[];POLE=[]
 def tr(p,s,k=0):
     P=Point(p)
@@ -322,6 +328,9 @@ scatter(Polygon([(-420,-480),(-345,-480),(-300,40),(-240,130),(-330,130)]).diffe
 for b in blocks:
     c=b.representative_point()
     if dens(c)<.4: scatter(b,260,(.8,1.4),[0,0,3])
+for line in F.HEDGE:
+    l=LineString(line)
+    for s in range(0,int(l.length),4): p=l.interpolate(s); tr((p.x+random.uniform(-2,2),p.y+random.uniform(-2,2)),random.uniform(.9,1.4),random.choice([0,0,3]))
 # ── 달리는 차 길
 def chain(name,hw):
     ls=[l for k,l,w in R if k.get('name')==name and k['highway']==hw]; m=linemerge(ls); m=list(m.geoms) if hasattr(m,'geoms') else [m]; return [l for l in m if l.length>120]
@@ -349,7 +358,7 @@ for name,hw,w in(('수인로','primary',12.6*K),('서해안로','secondary',9.2*
             lanes.append(sum(pts,[]))
 print('lanes',[len(l)//2 for l in lanes])
 ring=lambda g,s=.5:sum([r1(tf(p)) for p in list(g.simplify(s).exterior.coords)[:-1]],[])
-urban=unary_union([b[0].buffer(9) for b in B]+[custom]).union(allroad.buffer(2)).buffer(-1).intersection(VIEW.buffer(40)).simplify(2)
+urban=unary_union([b[0].buffer(9) for b in B if not b[0].intersects(zone)]+[custom]).union(allroad.buffer(2)).buffer(-1).intersection(VIEW.buffer(40)).simplify(2)
 polys=lambda g:[g] if g.geom_type=='Polygon' else [a for a in g.geoms if a.geom_type=='Polygon']
 pois=[]
 for k,p in d['pts']:
@@ -364,6 +373,9 @@ fly=[[*sum([r1(tf(q)) for q in p],[])] for k,p in d['roads'] if k.get('name')=='
 foot=[sum([r1(tf(q)) for q in p],[]) for k,p in d['roads'] if k.get('highway')=='footway' and k.get('bridge')]
 arc=[sum([r1(tf(q)) for q in l.coords],[]) for k,l,w in R if k['highway']=='pedestrian' and market.buffer(12).contains(l.interpolate(.5,True)) and l.length>20 and l.coords[0]!=l.coords[-1]]+[sum([r1(tf(q)) for q in l.intersection(market).coords],[]) for k,l,w in R if (k.get('name') or '').startswith('삼미시장') and k['highway']=='residential' and l.intersection(market).geom_type=='LineString' and l.intersection(market).length>30][:0]
 out=dict(b=outB,s=surfs,mk=MK,dim=DIM,names=NAMES,t=sum(T,[]),lamp=sum(LAMP,[]),pole=POLE,car=sum(CAR,[]),lanes=lanes,walk=ring(WALK,.1),water=ring(water,.6),bridge=[ring(b) for b in bridges],
+ barn=[[c]+sum([r1(tf(p)) for p in list(g.exterior.coords)[:-1]],[]) for c,g in BARNS],
+ gh=[sum([r1(tf(p)) for p in h],[]) for h in HOUSES],
+ plot=[['#9a9468','',sum([r1(tf(p)) for p in list(zone.difference(SITE).exterior.coords)[:-1]],[])]]+[[a,b,sum([r1(tf(p)) for p in h],[])] for a,b,h in F.PLOT],
  park=[[n or '',ring(g)] for n,g in park],green=[ring(g) for g in green],farm=[ring(g) for g in farm],school=[[n,ring(g)] for n,g in school if n!='도원초등학교'],pitch=[ring(g) for g in pitch],lot=[ring(g) for g in parking],urban=[ring(g,2) for g in polys(urban)],poi=pois,fly=fly,foot=foot,arc=arc)
 js=json.dumps(out,ensure_ascii=False,separators=(',',':'))
 open('../../public/js/townmap.js','w').write('/* 신천동 일대 지도 자료. © OpenStreetMap 기여자 (ODbL) https://www.openstreetmap.org/copyright\n   OSM에 없는 건물은 구역에 맞춰 어림으로 채웠다. 만드는 법: tools/town에서 python3 gen.py. */\nconst TOWNMAP='+js+';\n')
