@@ -274,7 +274,7 @@ function frame(dt,now) { if(HOOK.split) { HOOK.split(dt,now); return; } for(cons
   hud-=dt; if(mode==='walk'&&hud<=0){hud=.1;drawMap();whereAmI(); if(game){const s=T(),d=Math.hypot(me.x-s.x,me.z-s.z)+(s.f<0?(ins?30:0):ins?Math.abs(s.f-cur)*22:30),h=Math.max(.04,1-d/(game.kind==='town'?420:85)),i=$('heat').firstElementChild; i.style.width=h*100+'%'; i.style.background=h>.86?'#e23f2c':h>.68?'#f28a2b':h>.45?'#f0c23a':'#5aa9dc'; $('heatT').textContent=h>.86?'바로 근처예요!':h>.68?'가까워요':h>.45?'조금 더 가 봐요':'아직 멀어요'; $('qN').textContent=`${game.practice?'연습 ':game.kind==='room'?'교실 ':'보물 '}${game.i+1}/${game.order.length}`; $('qT').textContent=fmt(game.t);}}
   TOWN.tick(dt,mode==='walk'?me.x:orbit.tx,mode==='walk'?me.z:orbit.tz,mode==='walk'&&!flying,mode==='sky'&&(skyF<0||orbit.dist>300)||flying&&me.y>70,mode==='walk'&&!ins&&!flying?me:null);
   renderer.render(scene,cam); if(mode==='sky') placeTags(); }
-function loop(now) { requestAnimationFrame(loop); const raw=(now-last)/1000; last=now; if(raw>.03&&raw<.5) slow++; if(++frames===90){ if(slow>45&&ratio>1){ratio=Math.max(1,ratio-.35);renderer.setPixelRatio(ratio);resize();} slow=frames=0; } frame(Math.min(raw,.05),now); }
+function loop(now) { requestAnimationFrame(loop); const raw=(now-last)/1000; last=now; if(raw>.03&&raw<.5) slow++; if(++frames===90){ if(slow>45){ if(ratio>1){ratio=Math.max(1,ratio-.35);renderer.setPixelRatio(ratio);resize();} else if(slow>70) SURF.simple(); } slow=frames=0; } frame(Math.min(raw,.05),now); }
 
 function boot(saved) {
   try { world=buildSchool(scene); } catch(e) { console.error(e); fail('모형을 만드는 중에 문제가 생겼어요. 새로고침해 주세요.'); return; }

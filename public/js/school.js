@@ -197,7 +197,7 @@ function gable(w,s0,s1) {
 }
 
 function buildMain() {
-  for (const [a,b,c,d] of BLOCKS) { span('brick',a,PLAZA+FH,b,c,ROOF,d,C.brick); span('solid',a,ROOF,b,c,ROOF+.06,d,C.roof); }
+  for (const [a,b,c,d] of BLOCKS) { span('brick',a,PLAZA+FH,b,c,ROOF,d,C.brick); span('froof',a,ROOF,b,c,ROOF+.06,d,C.roof); }
   // 앞에서 보이는 벽
   const lw=wall(-35.5,2,26.3,1,0), fr=wall(-35.5,-24.3,40.3,0,1);
   facade(lw,'paaaap',{band:C.red,trim:C.yellow,door:[18.4,21]});
@@ -410,7 +410,7 @@ function town() {
   for (const z of [-68,-52,20,38,60,77]) car(64.6,z+rnd()*2,0,cs[Math.floor(rnd()*cs.length)]);
   // 길 건너 빌라 (앞줄만. 그 뒤 동네는 town.js)
   const wc=['#c9866a','#ddd6c9','#b7694f','#e8e3d8','#a9a39a'];
-  for (const z of [-72,-54.5,33,68,85.5]) { const x=74,h=9+Math.floor(rnd()*3)*2.8,w=12.4,d=12.6; box('brick',x,h/2-1.5,z,w,h+3,d,wc[Math.floor(rnd()*5)]); box('solid',x,h+.25,z,w+.3,.5,d+.3,'#e2dfd6'); box('solid',x,h+.52,z,w-.4,.06,d-.4,rnd()>.35?'#4f8f72':'#9a9f9c'); box('solid',x+1.5,h+1.4,z+2,3.4,2.2,3.6,'#d8d4ca');
+  for (const z of [-72,-54.5,33,68,85.5]) { const x=74,h=9+Math.floor(rnd()*3)*2.8,w=12.4,d=12.6; box('brick',x,h/2-1.5,z,w,h+3,d,wc[Math.floor(rnd()*5)]); box('solid',x,h+.25,z,w+.3,.5,d+.3,'#e2dfd6'); box('froof',x,h+.52,z,w-.4,.06,d-.4,rnd()>.35?'#4f8f72':'#9a9f9c'); box('solid',x+1.5,h+1.4,z+2,3.4,2.2,3.6,'#d8d4ca');
     for (let f=0;f<Math.floor(h/2.8);f++) for (const q of [-3.4,0,3.4]) { box('glass',x-w/2-.02,1.6+f*2.8,z+q,.08,1.3,2.1,GLASS[1]); box('solid',x-w/2-.05,.88+f*2.8,z+q,.14,.1,2.4,'#f0eee8'); } }
 }
 
@@ -451,7 +451,7 @@ function groundMesh() {
   const p=[],u=[],ix=[],W=xs.length; for(const z of zs) for(const x of xs){p.push(x,baseH(x,z)-(inside(x,z,SITE)||x>55&&x<63.4&&z>-88&&z<89?0:.14),z);u.push((x-GX0)/GS,1-(z-GZ0)/GS);} for(let j=0;j<zs.length-1;j++)for(let i=0;i<W-1;i++){const a=j*W+i;ix.push(a,a+W,a+1,a+1,a+W,a+W+1);}
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(p,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(u,2)); g.setIndex(ix); g.computeVertexNormals();
   const m=new THREE.MeshLambertMaterial({map:tex(c)}), dt=new THREE.CanvasTexture(noise); dt.wrapS=dt.wrapT=THREE.RepeatWrapping; dt.anisotropy=4;
-  dt.generateMipmaps=true; snowy(m,true); { const f=m.onBeforeCompile; m.onBeforeCompile=q=>{ f(q); q.uniforms.dt={value:dt}; q.fragmentShader='uniform sampler2D dt;\n'+q.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n diffuseColor.rgb *= .62+.76*texture2D(dt,vMapUv*46.).r;'); }; m.customProgramCacheKey=()=>'ground'; }
+  dt.generateMipmaps=true; snowy(m,true); { const f=m.onBeforeCompile; m.onBeforeCompile=q=>{ f(q); q.uniforms.dt={value:dt}; q.fragmentShader='uniform sampler2D dt;\n'+q.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n diffuseColor.rgb *= .62+.76*texture2D(dt,vMapUv*46.).r;'); }; m.customProgramCacheKey=()=>'ground'; SURF.on(m,'yard',0); }
   const mesh=new THREE.Mesh(g,m); mesh.receiveShadow=true; return mesh;
 }
 
@@ -480,7 +480,7 @@ function buildSchool(scene) {
 
   const meshTex=tex(canvas(64,64,(g,w)=>{g.strokeStyle='#fff';g.lineWidth=5;g.beginPath();for(const o of[-w,0,w]){g.moveTo(o,0);g.lineTo(o+w,w);g.moveTo(o+w,0);g.lineTo(o,w);}g.stroke();}),2.2);
   const mats={ plain:new THREE.MeshLambertMaterial({vertexColors:true}),
-    solid:snowy(new THREE.MeshLambertMaterial({vertexColors:true})), ceil:new THREE.MeshLambertMaterial({vertexColors:true,shadowSide:THREE.FrontSide}), brick:new THREE.MeshLambertMaterial({vertexColors:true,map:brickTex}),
+    solid:snowy(new THREE.MeshLambertMaterial({vertexColors:true})), ceil:new THREE.MeshLambertMaterial({vertexColors:true,shadowSide:THREE.FrontSide}), brick:SURF.on(new THREE.MeshLambertMaterial({vertexColors:true,map:brickTex}),'brick'), plast:SURF.on(new THREE.MeshLambertMaterial({vertexColors:true}),'plast'), froof:SURF.on(snowy(new THREE.MeshLambertMaterial({vertexColors:true})),'roof'), asph:SURF.on(new THREE.MeshLambertMaterial({vertexColors:true}),'road'),
     glass:new THREE.MeshPhongMaterial({vertexColors:true,specular:'#9fc4d6',shininess:70,emissive:'#ffcf7a',emissiveIntensity:0}),
     panel:new THREE.MeshPhongMaterial({vertexColors:true,specular:'#aac8ff',shininess:60}), line:new THREE.MeshLambertMaterial({color:'#fff',transparent:true,opacity:.72}),
     canopy:new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide,emissive:'#0d5a4a',emissiveIntensity:.35}), canopy2:new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide,transparent:true,opacity:.8}),

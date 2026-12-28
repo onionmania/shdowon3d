@@ -35,7 +35,7 @@ function streetRoad(G) {
     });
     const p=[],u=[],ix=[],N=60; for(let j=0;j<=N;j++){const z=z0+L*j/N; for(const x of ROAD_X){p.push(x,roadY(z)+.045,z);u.push(x===ROAD_X[0]?0:1,1-j/N);} if(j<N){const a=j*2;ix.push(a,a+2,a+1,a+1,a+2,a+3);}}
     const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(p,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(u,2)); g.setIndex(ix); g.computeVertexNormals();
-    const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({map:tex(c)})); m.receiveShadow=true; G.add(m);
+    const m=new THREE.Mesh(g,SURF.on(new THREE.MeshLambertMaterial({map:tex(c)}),'road')); m.receiveShadow=true; G.add(m);
   }
   // 건너편 보도와 연석
   for (let z=-88;z<92;z+=3) { const a=roadY(z),b=roadY(z+3),t=Math.atan2(a-b,3),y=(a+b)/2; box('solid',57.62,y+.02,z+1.5,.26,.26,3.02,'#b9b9b6',0,t); if(z<-33||z>=-25) box('solid',63.23,y+.02,z+1.5,.26,.26,3.02,'#b9b9b6',0,t); }
@@ -58,10 +58,10 @@ function poles(list,h,wireTo) { list.forEach(([x,z],i)=>{ const y=baseH(x,z); ro
 
 /* 길 건너 건물. 앞면은 학교 쪽(-x) */
 function house(x0,z0,x1,z1,h,col,o={}) {
-  const y=roadY((z0+z1)/2)-.3, fl=o.fl??Math.round(h/3), fh=h/fl, mat=o.mat??'brick', open=o.piloti?fh:0;
+  const y=roadY((z0+z1)/2)-.3, fl=o.fl??Math.round(h/3), fh=h/fl, mat=o.mat==='solid'?'plast':o.mat??'brick', open=o.piloti?fh:0;
   span(mat,x0,y+open,z0,x1,y+h,z1,col); if(open){ span('solid',x0+2.6,y,z0+.3,x1,y+open,z1-.3,'#6f7168'); const n=3; for(let k=0;k<=n;k++){const z=z0+(z1-z0-.4)*k/n; span(mat,x0,y,z,x0+2.6,y+open,z+.4,col);} }
   if(o.roof){ const w=(x1-x0)/2+.4,g=new THREE.CylinderGeometry(w*.62*1.414,w*1.414,1.7,4,1),cx=(x0+x1)/2,cz=(z0+z1)/2; bake('solid',g,new THREE.Matrix4().makeTranslation(cx,y+h+.85,cz).multiply(new THREE.Matrix4().makeScale(1,1,(z1-z0+.8)/(x1-x0+.8))).multiply(new THREE.Matrix4().makeRotationY(Math.PI/4)),o.roof); }
-  else { span('solid',x0-.15,y+h,z0-.15,x1+.15,y+h+.55,z1+.15,'#cfcac0'); span('solid',x0+2,y+h+.5,z0+2,x0+5.5,y+h+2.9,z0+5.5,col); }
+  else { span('solid',x0-.15,y+h,z0-.15,x1+.15,y+h+.55,z1+.15,'#cfcac0'); span('froof',x0+.2,y+h+.5,z0+.2,x1-.2,y+h+.57,z1-.2,'#6aa287'); span('solid',x0+2,y+h+.5,z0+2,x0+5.5,y+h+2.9,z0+5.5,col); }
   const n=o.n??3, win=o.win??'#7fa9a4';
   for (let f=open?1:(o.shop?1:0);f<fl;f++) { const b=y+f*fh+fh*.34;
     if(o.band) { span('glass',x0-.05,b,z0+.5,x0+.05,b+1.5,z1-.5,win); span('glass',x0+.8,b,z0-.05,x1-.8,b+1.5,z0+.05,win); for(let z=z0+.5;z<z1-.3;z+=1.4) span('solid',x0-.09,b,z,x0,b+1.5,z+.09,'#e9eaea'); }
