@@ -6,7 +6,7 @@ const TOWN=(()=>{
   const WALK=poly(D.walk), WATER=poly(D.water), BR=D.bridge.map(poly), ARC=D.arc.map(poly), FOOT=poly(D.foot.find(f=>inPoly(f[0]/10,f[1]/10,poly(D.walk)))||[]); if(FOOT.length&&Math.hypot(...FOOT[0])>Math.hypot(...FOOT.at(-1))) FOOT.reverse();
   const PARK=D.park.map(([n,r])=>{const p=poly(r),c=p.reduce((a,q)=>[a[0]+q[0]/p.length,a[1]+q[1]/p.length],[0,0]);return {n:n.replace('어린이공원',' 어린이공원'),p,c,in:inPoly(c[0],c[1],WALK)};});
   const NAMES=D.names.map(a=>({n:a[0],p:poly(a.slice(1))}));
-  const TYPE=['villa','com','market','apt','slab','school','shed'], FL={villa:3,com:3.5,market:3.4,apt:2.9,slab:2.9,school:3.5,shed:3.6};
+  const TYPE=['villa','com','market','apt','slab','school','shed','hand'], FL={villa:3,com:3.5,market:3.4,apt:2.9,slab:2.9,school:3.5,shed:3.6,hand:2.9};
   function inPoly(x,z,p) { let r=false; for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j]; if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0]) r=!r;} return r; }
   const segD=(x,z,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz,t=l?Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/l)):0;return hyp(x-a[0]-dx*t,z-a[1]-dz*t);};
   const ringD=(x,z,p)=>{let m=1e9;for(let i=0,j=p.length-1;i<p.length;j=i++)m=Math.min(m,segD(x,z,p[j],p[i]));return m;}, lineD=(x,z,p)=>{let m=1e9;for(let i=1;i<p.length;i++)m=Math.min(m,segD(x,z,p[i-1],p[i]));return m;};
@@ -14,7 +14,7 @@ const TOWN=(()=>{
 
   /* ── 건물 ── */
   const B=D.b.map(r=>{ let x=r[3],z=r[4]; const p=[[x/10,z/10]]; for(let i=5;i<r.length;i+=2){x+=r[i];z+=r[i+1];p.push([x/10,z/10]);} const t=TYPE[r[0]]; return {p,t,fl:r[1],m:r[2],names:[]}; });
-  for(const [i,rc,n] of D.roof) Object.assign(B[i],{rc,stairs:n});   // 위성사진에서 본 지붕
+  for(const [i,rc,n,flat] of D.roof) Object.assign(B[i],{rc,stairs:n,flat});   // 위성사진에서 본 지붕
   for(const [rc,...r] of D.barn) { const p=[]; for(let i=0;i<r.length;i+=2) p.push([r[i]/10,r[i+1]/10]); B.push({p,t:'shed',fl:1,m:0,names:[],rc}); }   // 학교 옆 농지의 창고
   // 이름 있는 가게를 가장 가까운 건물에 맡긴다
   const EN=(e,n)=>{const a=e-93,b=n+15;return [56+1.123*(a*.6147-b*.7888),-80+1.123*(-a*.7888-b*.6147)];};
@@ -22,8 +22,9 @@ const TOWN=(()=>{
   // 길잡이 가게는 자리에 가장 가까운 길가 건물에 맡긴다
   const MARK=[]; for(const [e,n,name,cat] of TOWNMARK) { const [x,z]=EN(e,n), q={name,cat,x,z,bg:MARKCOL[name][0],fg:MARKCOL[name][1]}; if(name==='세븐일레븐'&&e===58) { q.front=1; MARK.push(q); continue; } let m=34,t=null; for(const b of B) { if(!b.m||b.t==='shed'||b.t==='slab'||b.t==='school'||hyp(b.p[0][0]-x,b.p[0][1]-z)>90) continue; const d=(inPoly(x,z,b.p)?0:ringD(x,z,b.p))+(b.mark?12:0); if(d<m){m=d;t=b;} } if(t) { (t.mark??=[]).push(q); if(t.t==='villa') t.t='com'; MARK.push(q); } else console.warn('자리 없음',name,e,n); }
   for(const b of B) { b.shop=!!b.m&&(b.t==='com'||b.t==='market'); b.h=(b.shop?3.7:FL[b.t])+(b.fl-1)*FL[b.t]; }
+  for(const [i,,fl,fh] of D.front) B[i].h=fl*fh+1.6;   // 정문 앞줄은 front.js가 세운다
   // 학교 앞길에 손으로 세운 건물과 물건
-  const RECT=[[67.6,-24,79,-12.6,13.6],[68,-47,79,-34.4,15],[68,-11.2,76.2,-2,6],[68,1,80,12.4,15],[68,44.5,80,56,15],[64.1,-11.2,66,-6.6,2],[65,-22.6,66.2,-20.6,1],[64.9,-19,66,-17,1],...[-72,-54.5,33,68,85.5].map(z=>[67.6,z-6.6,80.4,z+6.6,14])];
+const RECT=[];
 
   /* ── 부딪히는 것: 12m 칸으로 나눠 가까운 것만 본다 ── */
   const CELL=12, grid=new Map(), gk=(i,j)=>i*4096+j, put=(x0,z0,x1,z1,o)=>{for(let i=Math.floor(x0/CELL);i<=Math.floor(x1/CELL);i++)for(let j=Math.floor(z0/CELL);j<=Math.floor(z1/CELL);j++){const k=gk(i,j);(grid.get(k)??grid.set(k,[]).get(k)).push(o);}}, at=(x,z)=>grid.get(gk(Math.floor(x/CELL),Math.floor(z/CELL)))??[];
@@ -116,7 +117,7 @@ const TOWN=(()=>{
     const quad=(c,a,b,y0,y1,u0,u1,v0,v1,l,tc)=>{ const L=hyp(b[0]-a[0],b[1]-a[1])||1,nx=(b[1]-a[1])/L*-1,nz=(b[0]-a[0])/L,o=c.p.length/3; c.p.push(a[0],y0,a[1],b[0],y0,b[1],b[0],y1,b[1],a[0],y1,a[1]); for(let k=0;k<4;k++)c.n.push(nx,0,nz),c.c.push(tc.r,tc.g,tc.b); c.t.push(u0,v0,l,u1,v0,l,u1,v1,l,u0,v1,l); c.i.push(o,o+1,o+2,o,o+2,o+3); };
     const boxW=(c,x,z,y,w,d,h,a,cl)=>{ col.set(cl); const ca=Math.cos(a),sa=Math.sin(a),q=[[-w/2,d/2],[w/2,d/2],[w/2,-d/2],[-w/2,-d/2]].map(([p,r])=>[x+p*ca+r*sa,z-p*sa+r*ca]); for(let k=0;k<4;k++)quad(c,q[k],q[(k+1)%4],y,y+h,0,w/6,0,1,LAY.plain,col); flat(c,q,y+h,cl); };
     const flat=(c,p,y,cl,lay=LAY.plain,an=0,su=6,sv=6)=>{ const fa=Math.cos(an),fb=Math.sin(an); col.set(cl); const v=p.map(q=>new THREE.Vector2(q[0],-q[1])), f=THREE.ShapeUtils.triangulateShape(v,[]), o=c.p.length/3; for(const q of p){c.p.push(q[0],y,q[1]);c.n.push(0,1,0);c.c.push(col.r,col.g,col.b);c.t.push((q[0]*fa-q[1]*fb)/su,(q[0]*fb+q[1]*fa)/sv,lay);} for(const t of f){const [a,b,d]=t,A=p[a],BB=p[b],C2=p[d],s=(BB[0]-A[0])*(C2[1]-A[1])-(C2[0]-A[0])*(BB[1]-A[1]);s<0?c.i.push(o+a,o+b,o+d):c.i.push(o+a,o+d,o+b);} };
-    for(const b of B) { const n=b.p.length, cx=b.p.reduce((s,q)=>s+q[0],0)/n, cz=b.p.reduce((s,q)=>s+q[1],0)/n, c=cell(cx,cz), y0=Math.max(-.2,Math.min(baseH(cx,cz),2))-(Math.abs(cx)<110&&Math.abs(cz)<112?1.2:.2), tc=new THREE.Color(pick(tint)), fh=FL[b.t]; b.y=y0; let ar=0; b.p.forEach((q,i)=>{const r=b.p[(i+1)%n];ar+=q[0]*r[1]-r[0]*q[1];}); const pts=ar<0?b.p:[...b.p].reverse(), rev=ar>=0;
+    for(const b of B) { if(b.t==='hand') continue; const n=b.p.length, cx=b.p.reduce((s,q)=>s+q[0],0)/n, cz=b.p.reduce((s,q)=>s+q[1],0)/n, c=cell(cx,cz), y0=Math.max(-.2,Math.min(baseH(cx,cz),2))-(Math.abs(cx)<110&&Math.abs(cz)<112?1.2:.2), tc=new THREE.Color(pick(tint)), fh=FL[b.t]; b.y=y0; let ar=0; b.p.forEach((q,i)=>{const r=b.p[(i+1)%n];ar+=q[0]*r[1]-r[0]*q[1];}); const pts=ar<0?b.p:[...b.p].reverse(), rev=ar>=0;
       let F,S='side0'; if(b.t==='villa'){const k=Math.floor(R()*6);F='villa'+k;S=[0,3,5].includes(k)?'side1':'side0';} else if(b.t==='com'){F=pick(['com0','com1','com2','com3','com4','sgn0','sgn1','sgn2','sgn0','sgn1']);if(b.names.some(q=>q.kind!=='a')) F='com'+Math.floor(R()*5); S=F.startsWith('sgn')?'com1':F;} else if(b.t==='market'){F=pick(['com4','com2','villa1','sgn1']);S='side0';} else {F=b.t;S=b.t==='slab'?'slabEnd':b.t;}
       const sh=Math.floor(R()*10), base=.2+(y0<-.5?1:0), top=y0+base+b.h;
       for(let i=0;i<n;i++) { const P=pts[i],Q=pts[(i+1)%n]; const oi=rev?(n-2-i+n)%n:i; const L=hyp(Q[0]-P[0],Q[1]-P[1]); if(L<.05) continue; const road=b.m>>oi&1, w6=Math.max(1,Math.round(L/3.2))/2, u0=Math.floor(R()*4)/2; let y=y0+base;
@@ -125,7 +126,7 @@ const TOWN=(()=>{
         let f=b.fl; if(b.shop) { const l=road&&L>3.2?LAY['shop'+(sh+i)%10]:LAY[F.startsWith('sgn')?'com1':b.t==='market'?'side1':F]; const k=Math.max(1,Math.round(L/4.6))/2, s0=Math.floor(R()*2)/2; quad(c,a,bb,y,y+3.7,s0,s0+k,0,1,l,road?new THREE.Color('#ffffff'):tc); y+=3.7; f--; }
         if(f>0) { const main=road||b.t==='villa'&&L>10.5||b.t==='apt'||b.t==='slab'&&L>16||b.t==='school'||b.t==='com'&&F==='com3', l=L<2.4?LAY.plain:LAY[main?F:S]; quad(c,a,bb,y,y+f*fh,u0,u0+w6,0,f,l,tc); y+=f*fh; }
         if(b.t!=='shed') quad(c,a,bb,y,y+.7,0,w6,0,.2,LAY.plain,tc); }
-      const long=n===4&&(b.t==='villa'&&R()<.34||b.t==='shed');
+      const long=n===4&&(b.t==='villa'&&R()<.34&&!b.flat||b.t==='shed');
       if(long) { const e=[0,1,2,3].map(i=>hyp(pts[(i+1)%4][0]-pts[i][0],pts[(i+1)%4][1]-pts[i][1])), s=e[0]>=e[1]?0:1, q=[0,1,2,3].map(i=>pts[(i+s)%4]), mid=(u,v,t)=>[u[0]+(v[0]-u[0])*t,u[1]+(v[1]-u[1])*t], m0=mid(q[1],q[2],.5), m1=mid(q[3],q[0],.5), hp=b.t==='villa'?.26:.02, r0=mid(m1,m0,hp), r1=mid(m1,m0,1-hp), yb=top+(b.t==='shed'?0:.7), hh=b.t==='shed'?1.1:1.9, rc=new THREE.Color(b.rc??(b.t==='shed'?pick(['#3f7fb5','#5f6c74','#8a9599','#3f8a78']):pick(['#4a5d52','#6d3f35','#454a50','#51706a'])));
         if(b.t==='villa') rc.multiplyScalar(1.75); const PL=b.t==='shed'?LAY.rMetal:b.t==='villa'&&hash(cx,cz)<.35?LAY.rShingle:LAY.rTile; const tri=(...v)=>{ const e0=v[0],e1=v[1],el=hyp(e1[0]-e0[0],e1[2]-e0[2])||1,ex=(e1[0]-e0[0])/el,ez=(e1[2]-e0[2])/el;const o=c.p.length/3,A=new THREE.Vector3(...v[0]),n3=new THREE.Vector3(...v[1]).sub(A).cross(new THREE.Vector3(...v[2]).sub(A)).normalize(),fl2=(n3.x*(A.x-cx)+n3.z*(A.z-cz))*(Math.abs(n3.y)<.9?1:0)+n3.y*3<0;if(fl2)n3.negate();v.forEach(p=>{c.p.push(...p);c.n.push(n3.x,n3.y,n3.z);c.c.push(rc.r,rc.g,rc.b);{const dx=p[0]-e0[0],dz=p[2]-e0[2],al=dx*ex+dz*ez,ac=dz*ex-dx*ez;c.t.push(al/4,hyp(ac,p[1]-e0[1])/(b.t==='shed'?5:2),PL);}});for(let k=1;k<v.length-1;k++)fl2?c.i.push(o,o+k+1,o+k):c.i.push(o,o+k,o+k+1);};
         const lo=p=>[p[0],yb,p[1]],hi=p=>[p[0],yb+hh,p[1]]; tri(lo(q[0]),lo(q[1]),hi(r1),hi(r0)); tri(lo(q[2]),lo(q[3]),hi(r0),hi(r1)); tri(lo(q[1]),lo(q[2]),hi(r1)); tri(lo(q[3]),lo(q[0]),hi(r0)); }
@@ -196,7 +197,7 @@ const TOWN=(()=>{
   }
   function marks() { LAYER='lm'; const by=new Map(); for(const w of WALLS) (by.get(w.b)??by.set(w.b,[]).get(w.b)).push(w);
     for(const [b,ws] of by) for(const q of b.mark??[]) { const o=ws.filter(w=>w.road&&w.L>4.2), c=(o.length?o:ws.filter(w=>w.road)).map(w=>({w,d:segD(q.x,q.z,w.a,w.q)+(w.mk?20:0)+(w.L<6?3:0)})).sort((x,y)=>x.d-y.d)[0]; if(c) { c.w.mk=1; mark(q,c.w); } }
-    const q=MARK.find(q=>q.front); if(q) { const y=roadY(-19.4)-.3; q.x=67.6; q.z=-19.2; mark(q,{a:[67.6,-24],q:[67.6,-12.6],L:11.4,nx:-1,nz:0,y,top:y+13.6,used:[]},1); }
+    const q=MARK.find(q=>q.front); if(q) { const w=storeSign(); q.x=(w.a[0]+w.q[0])/2; q.z=(w.a[1]+w.q[1])/2; mark(q,{...w,used:[]},1); }
     LAYER='town'; }
   function signs() {
     marks();

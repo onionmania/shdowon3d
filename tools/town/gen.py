@@ -10,20 +10,23 @@ WALK=Polygon([(-150,350),(-60,352),(0,318),(180,288),(440,200),(600,125),(830,8)
 VIEW=WALK.buffer(95); SITEm=[[-69,50],[-69,3],[-58,0],[-58,-54],[-32,-80],[56,-80],[56,88],[-39,53]]; SITE=Polygon([inv(p) for p in SITEm])
 def mbox(x0,z0,x1,z1): return Polygon([inv(p) for p in [(x0,z0),(x1,z0),(x1,z1),(x0,z1)]])
 # ── 도로 고치기: 학교 모형과 맞물리는 길만 손으로 맞춘다 (모형 좌표)
-FIX={}
+import front as FR
+_px=lambda p:(round((p[0]-FR._E)*FR._K+1002),round(496.5-(p[1]-FR._N)*FR._K))
+# 정문 앞 네 블록을 두른 길은 위성사진의 길 가운데로 옮긴다 (OSM 점의 화소 → 실제 화소)
+SNAP={(1199,262):(1205,266),(1500,253):(1510,268),(1499,457):(1510,457),(1501,650):(1511,650),(1503,848):(1512,848),(1501,35):(1508,35),(1505,1045):(1510,1045),(1023,454):(1045,456),(1028,629):(1044,629),(1028,645):(1044,646),(1030,848):(1043,848),(1034,1045):(1040,1045),(1153,646):(1161,647),(1156,846):(1161,848)}
 def near(k,name,p,q): return k.get('name')==name and math.dist(p[0],inv(q))<9
 roads=[]
 for k,p in d['roads']:
     if not k.get('highway'): continue
-    p=[tuple(a) for a in p]; m=[tf(a) for a in p]; r=[(round(x),round(z)) for x,z in m]
+    p=[tuple(a) for a in p]; r=[(round(x),round(z)) for x,z in map(tf,p)]; m=[tf(FR.css(*SNAP[_px(a)])) if _px(a) in SNAP else tf(a) for a in p]
     if (54,-102) in r and (64,94) in r:
         i=r.index((54,-107)); j=r.index((64,94)); m=m[:i]+[(58.5,-107),(60.4,-92),(60.4,-30),(60.4,96)]+[(65,116)]+m[j+1:]
     elif r[:1]==[(104,-175)] and r[-1]==(54,-107): m[-1]=(58.5,-107)
-    elif r[0]==(57,-42) and (106,-6) in r: i=r.index((106,-6)); m=[(60.4,-28.6),(80,-28.6),(92,-20)]+m[i:]
-    elif r[-1]==(67,-35) and r[-2]==(149,-140): m[-1]=(80,-28.6)
+    elif r[0]==(57,-42) and (106,-6) in r: m[0]=(60.4,-38.5)
     elif r[0]==(64,94) and (-38,71) in r: m=[(60.4,96),(-40,62)]+m[2:]; m=[(-50,-74) if (round(a),round(b))==(-43,-67) else (-34,-89) if (round(a),round(b))==(-25,-85) else (-67,-56) if (round(a),round(b))==(-66,-52) else (a,b) for a,b in m]
     elif r[0]==(55,-81) and r[1]==(-25,-85): m[0]=(60.4,-89); m[1]=(-34,-89)
     roads.append((k,LineString([inv(q) for q in m])))
+roads.append(({'highway':'service'},LineString([FR.css(1340,266),FR.css(1340,457)]))); roads.append(({'highway':'service'},LineString([FR.css(*p) for p in [(1168,303),(1206,350),(1235,363),(1300,362)]])))
 MAIN={'포도원로':10.5,'수인로3409번길':10,'신천천서로':8.5,'신천천동로':8,'신천로':10,'복지로':11}
 SIDE={'포도원로','수인로3409번길','신천로','복지로'}
 def width(k):
@@ -148,7 +151,29 @@ zone=Polygon(F.ZONE).buffer(0)
 B=B[:nosm]+[b for b in B[nosm:] if not b[0].intersects(zone)]
 BARNS=[(c,Polygon(p)) for c,p in F.BARN]; BARNS=[(c,g) for c,g in BARNS if not g.intersects(road.buffer(.3)) or g.difference(road.buffer(.5)).area>.7*g.area]
 HOUSES=[p for p in F.HOUSE]
+# 고가차도 서쪽과 서해안로 둘레 농지
+import west as WE
+wzone=unary_union([Polygon(z).buffer(0) for z in WE.ZONE]).difference(SITE.buffer(4))
+B=B[:nosm]+[b for b in B[nosm:] if not b[0].intersects(wzone)]
+def fit(p,lo=.45):
+    g=Polygon(p).buffer(0); h=largest(g.difference(unary_union([road.buffer(.4),SITE.buffer(1)])))
+    return None if h is None or h.area<lo*g.area or h.area<8 else Polygon(h.exterior).simplify(.3)
+new=[]
+for c,p in WE.BARN:
+    g=fit(p)
+    if g is None: print('west: skip',c,[round(v) for v in p[0]]); continue
+    new.append((c,g))
+wb=[]
+for ty,fl,c,n,p in WE.BUILD:
+    g=fit(p)
+    if g is not None: wb.append((g,ty,fl,{'rc':c,'n':n}))
+allnew=unary_union([g for _,g in new]+[b[0] for b in wb])
+BARNS=[(c,g) for c,g in BARNS if g.intersection(allnew).area<.15*g.area]+new
+osm_hit=[b for b in B[:nosm] if b[0].intersection(allnew).area>.3*b[0].area]; print('west: osm overlap',len(osm_hit))
+HOUSES+=[p for p in WE.HOUSE if Polygon(p).intersection(road.buffer(.3)).area<.12*Polygon(p).area]
+print('west: barns',len(new),'houses',len(HOUSES),'left',len(B))
 print('farm: left',len(B),'barns',len(BARNS))
+B+=wb
 # 아파트 단지: 지어낸 것을 빼고 위성사진대로 세운다
 import apt as AP
 azone=unary_union([Polygon(z) for z in AP.ZONES])
@@ -163,10 +188,23 @@ print('apt: all',len(B))
 import over as OV
 flyl=[LineString(p) for k,p in d['roads'] if k.get('name')==OV.NAME]
 under=unary_union([l.buffer(OV.HALF,cap_style=2) for l in flyl]+[Polygon(list(flyl[0].coords)+list(flyl[1].coords)).buffer(0)])
-yard=Polygon(OV.YARD).buffer(0).difference(allroad.buffer(.5)); woods=[Polygon(w).buffer(0).difference(allroad.buffer(1)) for w in OV.WOOD]
+yard=Polygon(OV.YARD).buffer(0).difference(allroad.buffer(.5)); woods=[Polygon(w).buffer(0).difference(unary_union([allroad.buffer(1),allnew.buffer(1.5),SITE])) for w in OV.WOOD+WE.WOOD]
 gone=unary_union([yard]+woods)
 n0=len(B); B=[b for b in B if not b[0].intersects(under) and not (b[0].intersects(gone) and 'osm' not in b[3])]
 print('over: removed',n0-len(B))
+# 정문 앞 네 블록: 실제 지붕 자리대로
+import front as FR
+field=Polygon(FR.FIELD).buffer(0); fzone=Polygon(FR.ZONE).buffer(0).union(field); HOUSES+=FR.HOUSE; BARNS+=[(c,Polygon(p)) for c,p in FR.BARN]; B=[b for b in B if not fzone.contains(b[0].representative_point())]; take=[]
+for n,fl,fh,p in FR.FRONT:
+    g=Polygon(p).buffer(0); h=largest(g.difference(road.buffer(.3)))
+    if h.area<.97*g.area: print('front: 길과 겹침',n,round(g.area-h.area,1))
+    take.append(g); B.append((Polygon(p),'hand',fl,{'front':(n,fl,fh)}))
+for t,fl,c,n,p in FR.BUILD:
+    g=largest(Polygon(p).buffer(0).difference(unary_union([road.buffer(.3)]+[a.buffer(.05) for a in take])))
+    if g is None or g.area<.6*Polygon(p).area: print('front: skip',t,c,[round(v) for v in p[0]]); continue
+    take.append(g); B.append((Polygon(g.exterior).simplify(.2),t,fl,{'rc':c,'n':n,'flat':1}))
+ftake=unary_union(take); B=[b for b in B if b[0].centroid.distance(ftake)>40 or 'front' in b[3] or 'flat' in b[3] or b[0].intersection(ftake).area<.5]
+print('front: all',len(B))
 # 벽마다 길에 닿았는지
 near_r=allroad.buffer(5.5); pr=near_r
 def edges(g,t):
@@ -183,7 +221,7 @@ def edges(g,t):
 from shapely.prepared import prep
 P_near=prep(near_r)
 r1=lambda p:[round(p[0]*10),round(p[1]*10)]
-TY=['villa','com','market','apt','slab','school','shed']
+TY=['villa','com','market','apt','slab','school','shed','hand']
 outB=[]
 for g,t,fl,o in B:
     ex,m=edges(g,t); q=[r1(tf(p)) for p in ex]; flat=[q[0][0],q[0][1]]
@@ -351,7 +389,7 @@ for b in blocks:
 for line in F.HEDGE:
     l=LineString(line)
     for s in range(0,int(l.length),4): p=l.interpolate(s); tr((p.x+random.uniform(-2,2),p.y+random.uniform(-2,2)),random.uniform(.9,1.4),random.choice([0,0,3]))
-for p,dr in AP.CARS:
+for p,dr in AP.CARS+WE.CARS:
     if nobP.contains(Point(p)) or roadP.contains(Point(p)): continue
     a=tf(p); b=tf((p[0]+(dr=='h'),p[1]+(dr=='v'))); CAR.append(r1(a)+[round(math.degrees(math.atan2(b[0]-a[0],b[1]-a[1])))+random.choice([0,180]),random.randrange(9)])
 for i,p in enumerate(OV.TRUCKS):
@@ -386,7 +424,7 @@ for name,hw,w in(('수인로','primary',12.6*K),('서해안로','secondary',9.2*
             lanes.append(sum(pts,[]))
 print('lanes',[len(l)//2 for l in lanes])
 ring=lambda g,s=.5:sum([r1(tf(p)) for p in list(g.simplify(s).exterior.coords)[:-1]],[])
-urban=unary_union([b[0].buffer(9) for b in B if not b[0].intersects(zone)]+[custom]).union(allroad.buffer(2)).buffer(-1).intersection(VIEW.buffer(40)).simplify(2)
+urban=unary_union([b[0].buffer(9) for b in B if not b[0].intersects(zone) and not b[0].intersects(wzone)]+[custom]).difference(field).union(allroad.buffer(2)).buffer(-1).intersection(VIEW.buffer(40)).simplify(2)
 polys=lambda g:[g] if g.geom_type=='Polygon' else [a for a in g.geoms if a.geom_type=='Polygon']
 pois=[]
 for k,p in d['pts']:
@@ -403,9 +441,10 @@ arc=[sum([r1(tf(q)) for q in l.coords],[]) for k,l,w in R if k['highway']=='pede
 out=dict(b=outB,s=surfs,mk=MK,dim=DIM,names=NAMES,t=sum(T,[]),lamp=sum(LAMP,[]),pole=POLE,car=sum(CAR,[]),lanes=lanes,walk=ring(WALK,.1),water=ring(water,.6),bridge=[ring(b) for b in bridges],
  barn=[[c]+sum([r1(tf(p)) for p in list(g.exterior.coords)[:-1]],[]) for c,g in BARNS],
  gh=[sum([r1(tf(p)) for p in h],[]) for h in HOUSES],
- plot=[['#9a9468','',sum([r1(tf(p)) for p in list(zone.difference(SITE).exterior.coords)[:-1]],[])]]+[[a,b,sum([r1(tf(p)) for p in h],[])] for a,b,h in F.PLOT]+[['#c9ab78','',sum([r1(tf(p)) for p in h],[])] for h in AP.SAND],
- park=[[n or '',ring(g)] for n,g in park],green=[ring(g) for g in green+[a for w in woods for a in polys(w)]],farm=[ring(g) for g in farm],school=[[n,ring(g)] for n,g in school if n!='도원초등학교'],pitch=[ring(g) for g in pitch],lot=[ring(g) for g in parking]+[ring(g) for g in polys(yard)+polys(under)]+[ring(Polygon(p).buffer(0).difference(road),.2) for p in AP.LOT if Polygon(p).buffer(0).difference(road).geom_type=='Polygon'],
- roof=[[i,o['rc'],o['n']] for i,(g,t,fl,o) in enumerate(B) if 'rc' in o],urban=[ring(g,2) for g in polys(urban)],poi=pois,fly=fly,foot=foot,arc=arc)
+ plot=[['#9a9468','',sum([r1(tf(p)) for p in list(zone.difference(SITE).exterior.coords)[:-1]],[])]]+[['#8f8f62','',sum([r1(tf(p)) for p in list(g.exterior.coords)[:-1]],[])] for g in polys(wzone.simplify(1))]+[[a,b,sum([r1(tf(p)) for p in h],[])] for a,b,h in F.PLOT+WE.PLOT+[('#8f8f62','',list(field.exterior.coords)[:-1])]+FR.PLOT]+[['#c9ab78','',sum([r1(tf(p)) for p in h],[])] for h in AP.SAND],
+ park=[[n or '',ring(g)] for n,g in park],green=[ring(g) for g in green+[a for w in woods for a in polys(w)]],farm=[ring(g) for g in farm],school=[[n,ring(g)] for n,g in school if n!='도원초등학교'],pitch=[ring(g) for g in pitch],lot=[ring(g) for g in parking]+[ring(g) for g in polys(yard)+polys(under)]+[ring(Polygon(p).buffer(0).difference(road),.2) for p in AP.LOT+WE.LOT if Polygon(p).buffer(0).difference(road).geom_type=='Polygon'],
+ front=[[i,*o['front']]+[r1(tf(q)) for q in list(g.exterior.coords)[:-1]] for i,(g,t,fl,o) in enumerate(B) if 'front' in o],
+ roof=[[i,o['rc'],o['n']]+([1] if 'flat' in o else []) for i,(g,t,fl,o) in enumerate(B) if 'rc' in o],urban=[ring(g,2) for g in polys(urban)],poi=pois,fly=fly,foot=foot,arc=arc)
 js=json.dumps(out,ensure_ascii=False,separators=(',',':'))
 open('../../public/js/townmap.js','w').write('/* 신천동 일대 지도 자료. © OpenStreetMap 기여자 (ODbL) https://www.openstreetmap.org/copyright\n   OSM에 없는 건물은 구역에 맞춰 어림으로 채웠다. 만드는 법: tools/town에서 python3 gen.py. */\nconst TOWNMAP='+js+';\n')
 print(len(js),{k:len(json.dumps(v)) for k,v in out.items()}); print(pois); print('trees',len(T),'cars',len(CAR),'lamps',len(LAMP),'poles',sum(len(p)//2 for p in POLE),'arc',len(arc))
