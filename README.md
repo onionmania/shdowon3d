@@ -15,4 +15,4 @@
 
 ## 둘러보기 전용 주소 (GitHub Pages)
 
-`gh-pages` 브랜치는 `public/` 폴더를 그대로 옮긴 것이다. 여기서는 함께하기와 선생님 도구가 숨겨진다. 고친 뒤에는 `git subtree push --prefix public origin gh-pages` 로 다시 올린다.
+https://onionmania.github.io/shdowon3d/ 는 main 브랜치의 `index.html`을 거쳐 `public/`을 연다. 여기서는 함께하기와 선생님 도구가 숨겨진다. main에 올리면 자동으로 반영된다.
