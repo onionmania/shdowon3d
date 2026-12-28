@@ -66,9 +66,9 @@ const star=new THREE.Group(), beam=new THREE.Mesh(new THREE.CylinderGeometry(.35
 
 /* ── 상태 ── */
 let mode='sky';                       // sky: 하늘에서 보기, walk: 걷기
-const orbit={yaw:.42,pitch:.56,dist:150,tx:3,ty:2,tz:-2,auto:!calm}, goal={...orbit};
+const orbit={yaw:.42,pitch:.56,dist:150,tx:3,ty:2,tz:-2,auto:false}, goal={...orbit};
 const me={x:11,y:0,z:3,vy:0,yaw:0,face:0,spd:0,step:0,air:false}, look={yaw:0,pitch:.24,d:6.4,di:3.6,do:6.4};
-let ins=false, cur=0, skyF=0;           // ins: 실내에 있는지, cur: 지금 층(0=1층), skyF: 하늘에서 볼 층(0=겉모습)
+let ins=false, cur=0, skyF=-1;          // ins: 실내에 있는지, cur: 지금 층(0=1층), skyF: 하늘에서 볼 층(0=겉모습, -1=동네)
 let game=null, touched=0;             // game: {order,i,t,practice}
 const key={}, stick={x:0,y:0};
 const viewDist=()=>innerWidth<innerHeight?Math.min(235,150/Math.max(.62,innerWidth/innerHeight*1.12)):150;
@@ -100,35 +100,63 @@ function light(k) { inK=k; const t=TIMES[time]; hemi.intensity=t.hi+([1.5,1.9,2.
 const doors=GATES.map(g=>{ const w=(g.b-g.a)/2, G=new THREE.Group(), glass=new THREE.MeshLambertMaterial({color:'#8fc4d6',transparent:true,opacity:.42,depthWrite:false}), fr=new THREE.MeshLambertMaterial({color:'#e9eeee'}), leaf=[-1,1].map(e=>{ const L=new THREE.Group(), add=(sx,sy,x,y,m,d=.05)=>{const q=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,d),m);q.position.set(x,y,0);L.add(q);}; add(w-.1,DOOR_H-.1,0,DOOR_H/2,glass,.02); for(const x of [-w/2+.04,w/2-.04]) add(.08,DOOR_H-.02,x,DOOR_H/2,fr); for(const y of [.06,1.05,DOOR_H-.06]) add(w,.09,0,y,fr); L.userData.e=e; G.add(L); return L; });
   G.position.set(g.ax==='x'?(g.a+g.b)/2:g.c-g.n*.04,PLAZA+.01,g.ax==='x'?g.c:(g.a+g.b)/2); if(g.ax==='z') G.rotation.y=Math.PI/2; scene.add(G); return {g,G,leaf,w,o:0,x:G.position.x,z:G.position.z}; });
 function moveDoors(dt) { for(const d of doors) { const want=mode==='walk'&&low()&&Math.hypot(me.x-d.x,me.z-d.z)<4.6?1:0; d.o+=Math.sign(want-d.o)*Math.min(Math.abs(want-d.o),dt/.4); const t=d.o*d.o*(3-2*d.o); for(const L of d.leaf) L.position.x=L.userData.e*(d.w/2+t*d.w*.97); } }
-function resize() { const w=innerWidth,h=innerHeight; renderer.setSize(w,h,false); cam.aspect=w/h; cam.fov=w<h?56:45; cam.updateProjectionMatrix(); if(mode==='sky'&&!sel) goal.dist=viewDist(); }
+function resize() { const w=innerWidth,h=innerHeight; renderer.setSize(w,h,false); cam.aspect=w/h; cam.fov=w<h?56:45; cam.updateProjectionMatrix(); }
 let sel=null; const townDist=()=>innerWidth<innerHeight?1500:1080;
+// 하늘에서 볼 때 처음 자리: 동네, 학교 겉모습, 각 층
+const home=n=>n<0?{tx:120,ty:0,tz:-90,pitch:.86,yaw:.35,dist:townDist()}:n?{tx:-6,ty:floorY(n-1),tz:n===2||n===3?-14:-30,pitch:.98,yaw:.1,dist:viewDist()*(innerWidth<innerHeight?.92:n===2||n===3?.82:.68)}:{tx:3,ty:2,tz:-2,pitch:.56,yaw:.42,dist:viewDist()};
+const touch=matchMedia('(hover:none)').matches;
+const guide=n=>n<0?(touch?'한 손가락으로 움직이고, 두 손가락으로 돌리거나 키워요.':'끌어서 움직이고, 오른쪽 버튼으로 끌어 돌려요. 휠로 키워요.'):n?`${n}층이에요. 크게 키우면 방 이름이 더 보여요.`:'이름표를 누르면 그곳을 볼 수 있어요.';
 
-function toSky() { mode='sky'; if(riding) ride(false); if(flying) fly(false); for(const f of HOOK.exit) f(); game=null; sel=null; ins=false; star.visible=beam.visible=hero.visible=blob.visible=false; for(const i of ['head','tools','dock','tags']) $(i).hidden=false; $('walk').hidden=true; $('info').hidden=true; Object.assign(goal,{tx:3,ty:2,tz:-2,pitch:.56,dist:viewDist()}); orbit.dist=Math.min(orbit.dist,60); orbit.tx=me.x; orbit.tz=me.z; show(); mkTags(); $('floors').hidden=false; }
-function toWalk(x,z,yaw,f=-1) { if(flying) fly(false); mode='walk'; ins=f>=0; skyF=0; markF(); cur=ins?f:0; need(cur); if(!IN.st.length) buildStairs(world.imats,scene); me.x=x; me.z=z; me.air=false; me.spd=0; me.y=ins?floorY(f):groundH(x,z); look.d=look[ins?'di':'do']; camD=ins?1.5:look.d; cam.position.set(x,me.y+1.7,z); shown=''; show(); light(ins?1:0); me.vy=0; me.face=look.yaw=yaw; look.pitch=ins?.2:.24; hero.visible=blob.visible=true; for(const i of ['head','tools','dock','tags','info','floors']) $(i).hidden=true; $('walk').hidden=false; $('quest').hidden=!game; $('skip').hidden=!(game&&game.practice); $('view').focus({preventScroll:true}); }
+function toSky() { mode='sky'; if(riding) ride(false); if(flying) fly(false); for(const f of HOOK.exit) f(); game=null; sel=null; const far=outTown(); ins=false; star.visible=beam.visible=hero.visible=blob.visible=false; for(const i of ['head','tools','dock','tags']) $(i).hidden=false; $('walk').hidden=true; $('info').hidden=true; skyF=far?-1:0; openF=!far; Object.assign(goal,far?{tx:me.x,ty:0,tz:me.z,pitch:.8,yaw:look.yaw,dist:innerWidth<innerHeight?420:300}:home(0)); orbit.dist=Math.min(orbit.dist,60); orbit.tx=me.x; orbit.tz=me.z; $('headP').textContent=guide(skyF); markF(); show(); mkTags(); $('floors').hidden=$('cam').hidden=false; }
+function toWalk(x,z,yaw,f=-1) { if(flying) fly(false); mode='walk'; ins=f>=0; skyF=ins||!TOWN.out(x,z)?0:-1; markF(); cur=ins?f:0; need(cur); if(!IN.st.length) buildStairs(world.imats,scene); me.x=x; me.z=z; me.air=false; me.spd=0; me.y=ins?floorY(f):groundH(x,z); look.d=look[ins?'di':'do']; camD=ins?1.5:look.d; cam.position.set(x,me.y+1.7,z); shown=''; show(); light(ins?1:0); me.vy=0; me.face=look.yaw=yaw; look.pitch=ins?.2:.24; hero.visible=blob.visible=true; for(const i of ['head','tools','dock','tags','info','floors','cam']) $(i).hidden=true; $('walk').hidden=false; $('quest').hidden=!game; $('skip').hidden=!(game&&game.practice); $('view').focus({preventScroll:true}); }
 
 /* ── 이름표 ── */
 let tags=[];
 function mkTags() { const list=skyF<0?TOWN.places():skyF?ROOMS[skyF-1].filter(r=>r.name).map(r=>({name:r.name,desc:`${skyF}층에 있어요.${r.kind==='lock'?' 안에는 들어갈 수 없어요.':''}`,at:[(r.x0+r.x1)/2,floorY(skyF-1)+2.4,(r.z0+r.z1)/2],room:r,pri:r.name==='화장실'?3:r.kind==='lock'?4:/^\d-\d/.test(r.name)||r.annex?1:2})):PLACES;
-  $('tags').replaceChildren(); $('tags').classList.toggle('small',skyF>0); tags=list.map(p=>{const b=document.createElement('button'); b.textContent=p.name; b.onclick=()=>pick(p); b.style.visibility='hidden'; $('tags').append(b); return {p,b,v:new THREE.Vector3(...p.at)};}).sort((a,b)=>a.p.pri-b.p.pri); }
-const markF=()=>{ for(const b of $('floors').children) b.setAttribute('aria-pressed',+b.dataset.f===skyF); };
-function setFloor(n) { skyF=n; sel=null; $('info').hidden=true; orbit.auto=false; markF(); $('load2').hidden=false; setTimeout(()=>{ show(); mkTags(); $('load2').hidden=true; Object.assign(goal,n<0?{tx:120,ty:0,tz:-90,pitch:.86,yaw:.35,dist:townDist()}:n?{tx:-6,ty:floorY(n-1),tz:n===2||n===3?-14:-30,pitch:.98,yaw:.1,dist:viewDist()*(innerWidth<innerHeight?.92:n===2||n===3?.82:.68)}:{tx:3,ty:2,tz:-2,pitch:.56,yaw:.42,dist:viewDist()}); $('headP').textContent=n<0?'우리 동네예요. 이름표를 누르면 그곳에서 걸을 수 있어요.':n?`${n}층이에요. 두 손가락이나 휠로 키우면 이름이 더 보여요.`:'끌어서 돌려 보고, 이름표를 눌러 보세요.'; },30); }
-for(const b of $('floors').children) b.onclick=()=>setFloor(+b.dataset.f);
+  $('tags').replaceChildren(); $('tags').classList.toggle('small',skyF>0); tags=list.map(p=>{const b=document.createElement('button'); if(p.shop) { b.className='shop'; b.style.setProperty('--c',{c:'#1f7a55',k:'#b8621b',f:'#b8322a',o:'#2b5fae',i:'#a8447a'}[p.cat]); const i=new Image(); i.src=p.icon.toDataURL(); i.alt=''; const t=document.createElement('span'); t.textContent=p.name; b.append(i,t); b.title=p.name; } else b.textContent=p.name; b.onclick=()=>pick(p); b.style.visibility='hidden'; $('tags').append(b); return {p,b,v:new THREE.Vector3(...p.at)};}).sort((a,b)=>a.p.pri-b.p.pri); }
+// 왼쪽 단추: 동네와 학교. 학교를 누르면 겉모습과 1~5층이 펼쳐진다
+let openF=false;
+const markF=()=>{ for(const b of $('floors').querySelectorAll('[data-f]')) b.setAttribute('aria-pressed',+b.dataset.f===skyF); $('fList').hidden=!openF; $('bSchool').setAttribute('aria-expanded',openF); $('bSchool').setAttribute('aria-pressed',skyF>=0); };
+function setFloor(n) { skyF=n; openF=n>=0; sel=null; $('info').hidden=true; orbit.auto=false; markF(); $('load2').hidden=n<1||!!IN.groups[n-1]; setTimeout(()=>{ show(); mkTags(); $('load2').hidden=true; Object.assign(goal,home(n)); const d=goal.yaw-orbit.yaw; orbit.yaw+=Math.round(d/6.2832)*6.2832; $('headP').textContent=guide(n); },30); }
+for(const b of $('floors').querySelectorAll('[data-f]')) b.onclick=()=>setFloor(+b.dataset.f);
+$('bSchool').onclick=()=>{ if(skyF>=0) { openF=!openF; markF(); } else setFloor(0); };
 // 방 문 앞 복도 자리와 바라보는 방향
 function doorSpot(r) { const q=frameOf(r), s=doorsOf(r)[0], [x,z]=q.at(s,-1.6); return [x,z,{S:0,N:Math.PI,E:Math.PI/2,W:-Math.PI/2}[r.side],r.f]; }
-function pick(p) { sel=p; orbit.auto=false; if(p.yaw!==undefined) goal.yaw=orbit.yaw+Math.atan2(Math.sin(p.yaw-orbit.yaw),Math.cos(p.yaw-orbit.yaw)); $('iName').textContent=p.name; $('iDesc').textContent=p.desc; $('iIn').hidden=!INN[p.id]; $('info').hidden=false; Object.assign(goal,{tx:p.at[0],ty:p.room?p.at[1]:Math.min(p.at[1],8),tz:p.at[2],dist:p.room?(innerWidth<innerHeight?38:26):innerWidth<innerHeight?70:52,pitch:p.room?.95:.5});  if(p.pitch) goal.pitch=p.pitch; if(p.dist) goal.dist=p.dist; }
+function pick(p) { sel=p; orbit.auto=false; if(p.yaw!==undefined) goal.yaw=orbit.yaw+Math.atan2(Math.sin(p.yaw-orbit.yaw),Math.cos(p.yaw-orbit.yaw)); $('iName').textContent=p.name; $('iDesc').textContent=p.desc; $('iIn').hidden=!INN[p.id]; $('info').hidden=false; Object.assign(goal,{tx:p.at[0],ty:p.room?p.at[1]:Math.min(p.at[1],8),tz:p.at[2],dist:p.room?(innerWidth<innerHeight?38:26):innerWidth<innerHeight?70:52,pitch:p.room?.95:.5});  if(p.pitch) goal.pitch=p.pitch; if(p.dist) goal.dist=p.dist*(p.shop&&innerWidth<innerHeight?1.35:1); }
 const _p=new THREE.Vector3();
-function placeTags() { const used=[], w=innerWidth,h=innerHeight, top=$('head').offsetHeight+24, bottom=h-(sel?$('info').offsetHeight+(w<561?150:110):90), rt=$('tools').getBoundingClientRect(); used.push([rt.left,rt.top,rt.right,rt.bottom]); const fr=$('floors').getBoundingClientRect(); used.push([fr.left,fr.top,fr.right,fr.bottom]);
-  for (const t of tags) { _p.copy(t.v).project(cam); const x=(_p.x*.5+.5)*w,y=(-_p.y*.5+.5)*h, bw=(t.w??=t.b.offsetWidth)/2+4, r=[x-bw,y-50,x+bw,y]; const ok=_p.z<1&&r[0]>4&&r[2]<w-4&&r[1]>top&&r[3]<bottom&&!used.some(u=>r[0]<u[2]&&r[2]>u[0]&&r[1]<u[3]&&r[3]>u[1]); t.b.style.visibility=ok?'visible':'hidden'; if(ok){used.push(r); t.b.style.transform=`translate(${x-bw+4}px,${y-48}px)`;} } }
+let farT=null; function placeTags() { const isFar=skyF<0&&orbit.dist>520; if(isFar!==farT) { farT=isFar; $('tags').classList.toggle('far',isFar); for(const t of tags) t.w=undefined; } const used=[], w=innerWidth,h=innerHeight, top=$('head').offsetHeight+24, bottom=h-(sel?$('info').offsetHeight+(w<561?150:110):90), rt=$('tools').getBoundingClientRect(); used.push([rt.left,rt.top,rt.right,rt.bottom]); const fr=$('floors').getBoundingClientRect(); used.push([fr.left,fr.top,fr.right,fr.bottom]); const cr=$('cam').getBoundingClientRect(); used.push([cr.left,cr.top,cr.right,cr.bottom]);
+  for (const t of tags) { _p.copy(t.v).project(cam); const x=(_p.x*.5+.5)*w,y=(-_p.y*.5+.5)*h, bw=(t.w??=t.b.offsetWidth)/2+4, r=[x-bw,y-(t.p.shop&&isFar?40:50),x+bw,y]; const ok=_p.z<1&&r[0]>4&&r[2]<w-4&&r[1]>top&&r[3]<bottom&&!used.some(u=>r[0]<u[2]&&r[2]>u[0]&&r[1]<u[3]&&r[3]>u[1]); t.b.style.visibility=ok?'visible':'hidden'; if(ok){used.push(r); t.b.style.transform=`translate(${x-bw+4}px,${y-48}px)`;} } }
 
-/* ── 입력 ── */
-const view=$('view'), ptr=new Map(); let pinch=0;
-view.addEventListener('pointerdown',e=>{view.setPointerCapture(e.pointerId); ptr.set(e.pointerId,[e.clientX,e.clientY]); orbit.auto=false; touched=performance.now(); view.focus({preventScroll:true});});
-view.addEventListener('pointermove',e=>{const o=ptr.get(e.pointerId); if(!o) return; const dx=e.clientX-o[0],dy=e.clientY-o[1]; ptr.set(e.pointerId,[e.clientX,e.clientY]); touched=performance.now();
-  if(ptr.size===2&&mode==='sky'){const [a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]); if(pinch) zoom(pinch/d); pinch=d; return;}
-  if(mode==='sky'){goal.yaw-=dx*.006; goal.pitch=Math.min(1.45,Math.max(.12,goal.pitch+dy*.005));} else {look.yaw-=dx*.0055; look.pitch=Math.min(flying?1.45:1.1,Math.max(flying?-.6:-.25,look.pitch+dy*.004));}});
-for (const n of ['pointerup','pointercancel']) view.addEventListener(n,e=>{ptr.delete(e.pointerId); pinch=0;});
-const zoom=f=>{ if(mode==='sky') goal.dist=Math.min(skyF<0?1700:260,Math.max(22,goal.dist*f)); else {const k=ins?'di':'do'; look[k]=Math.min(ins?6:flying?40:12,Math.max(ins?1.8:3,look[k]*f));} };
-view.addEventListener('wheel',e=>{e.preventDefault(); zoom(Math.exp(e.deltaY*.0011));},{passive:false});
+/* ── 입력 ──
+   하늘에서 볼 때는 지도처럼: 왼쪽으로 끌면 이동, 오른쪽(또는 Shift·Ctrl)으로 끌면 회전, 휠은 가리킨 곳으로 확대.
+   손가락은 하나로 이동, 둘로 벌려 확대·비틀어 회전·위아래로 밀어 기울이기. 이동/회전 단추로 끌기의 뜻을 바꿀 수 있다 */
+const view=$('view'), ptr=new Map(); let grip='move', turning=false, two=null, tap=null;
+// 이름표 위에서 끌어도 화면이 움직이게, 이름표는 가만히 눌렀다 뗄 때만 고른 것으로 본다
+const tagAt=(x,y)=>tags.find(t=>{ if(t.b.style.visibility!=='visible') return false; const r=t.b.getBoundingClientRect(); return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom; });
+const setGrip=g=>{ grip=g; $('gMove').setAttribute('aria-pressed',g==='move'); $('gTurn').setAttribute('aria-pressed',g==='turn'); view.style.cursor=mode==='sky'?(g==='move'?'grab':'move'):''; };
+$('gMove').onclick=()=>setGrip('move'); $('gTurn').onclick=()=>setGrip('turn'); $('gIn').onclick=()=>zoom(.7); $('gOut').onclick=()=>zoom(1/.7); $('gHome').onclick=()=>setFloor(skyF);
+const ray=new THREE.Raycaster(), _n=new THREE.Vector2();
+// 화면의 점이 가리키는 바닥 자리. 하늘을 가리키면 알맞은 거리에서 자른다
+function groundAt(x,y) { _n.set(x/innerWidth*2-1,1-y/innerHeight*2); ray.setFromCamera(_n,cam); const o=ray.ray.origin,d=ray.ray.direction,t=Math.min((o.y-orbit.ty)/Math.max(.02,-d.y),orbit.dist*2.2); return [o.x+d.x*t,o.z+d.z*t]; }
+// 너무 멀리 벗어나지 않게, 낮은 각도에서 건물 속으로 들어가지 않게
+function keep() { const B=skyF<0?TOWN.BOX:[-110,-110,110,110], m=skyF<0?60:0; for(const o of [goal,orbit]) { o.tx=Math.min(B[2]+m,Math.max(B[0]-m,o.tx)); o.tz=Math.min(B[3]+m,Math.max(B[1]-m,o.tz)); } goal.pitch=Math.min(1.5,Math.max(skyF<0?Math.max(.16,Math.asin(Math.min(.95,20/goal.dist))):.12,goal.pitch)); }
+function slide(x0,y0,x1,y1) { const a=groundAt(x0,y0), b=groundAt(x1,y1), dx=a[0]-b[0], dz=a[1]-b[1]; goal.tx+=dx; goal.tz+=dz; orbit.tx+=dx; orbit.tz+=dz; keep(); }
+function turn(dx,dy) { goal.yaw-=dx*.006; goal.pitch+=dy*.005; keep(); }
+view.addEventListener('pointerdown',e=>{view.setPointerCapture(e.pointerId); ptr.set(e.pointerId,[e.clientX,e.clientY]); two=null; tap=mode==='sky'&&ptr.size===1&&e.button===0?[e.clientX,e.clientY]:null; if(ptr.size===1) turning=e.pointerType!=='touch'&&(e.button===2||e.button===1||e.shiftKey||e.ctrlKey||e.metaKey)!==(grip==='turn')||e.pointerType==='touch'&&grip==='turn'; if(mode==='sky') view.style.cursor=turning?'move':'grabbing'; touched=performance.now(); view.focus({preventScroll:true});});
+view.addEventListener('contextmenu',e=>e.preventDefault());
+view.addEventListener('pointermove',e=>{const o=ptr.get(e.pointerId); if(!o) { if(mode==='sky'&&e.pointerType==='mouse') view.style.cursor=tagAt(e.clientX,e.clientY)?'pointer':grip==='move'?'grab':'move'; return; } if(tap&&Math.hypot(e.clientX-tap[0],e.clientY-tap[1])>7) tap=null; const x=e.clientX,y=e.clientY,dx=x-o[0],dy=y-o[1]; ptr.set(e.pointerId,[x,y]); touched=performance.now();
+  if(mode!=='sky') { look.yaw-=dx*.0055; look.pitch=Math.min(flying?1.45:1.1,Math.max(flying?-.6:-.25,look.pitch+dy*.004)); return; }
+  if(ptr.size===2) { const [a,b]=[...ptr.values()], n={d:Math.hypot(a[0]-b[0],a[1]-b[1]),a:Math.atan2(b[1]-a[1],b[0]-a[0]),x:(a[0]+b[0])/2,y:(a[1]+b[1])/2}; if(two&&two.d>10) { zoom(two.d/n.d,n.x,n.y); goal.yaw+=Math.atan2(Math.sin(n.a-two.a),Math.cos(n.a-two.a)); goal.pitch+=(n.y-two.y)*.004; keep(); } two=n; return; }
+  if(ptr.size===1) turning?turn(dx,dy):slide(o[0],o[1],x,y); });
+for (const n of ['pointerup','pointercancel']) view.addEventListener(n,e=>{const t=n==='pointerup'&&tap&&mode==='sky'&&tagAt(...tap); tap=null; ptr.delete(e.pointerId); two=null; if(t) { setGrip(grip); t.b.click(); return; } if(ptr.size===1) turning=grip==='turn'; if(!ptr.size) setGrip(grip);});
+const zoom=(f,x,y)=>{ if(mode==='sky') { const d=goal.dist; goal.dist=Math.min(skyF<0?1700:260,Math.max(skyF<0?38:22,d*f)); if(x!==undefined) { const p=groundAt(x,y), k=1-goal.dist/d, m=Math.min(1,orbit.dist*.9/Math.max(1,Math.hypot(p[0]-orbit.tx,p[1]-orbit.tz))); goal.tx+=(p[0]-orbit.tx)*m*k; goal.tz+=(p[1]-orbit.tz)*m*k; } keep(); } else {const k=ins?'di':'do'; look[k]=Math.min(ins?6:flying?40:12,Math.max(ins?1.8:3,look[k]*f));} };
+view.addEventListener('wheel',e=>{e.preventDefault(); zoom(Math.exp(Math.max(-240,Math.min(240,e.deltaY*(e.deltaMode?33:1)))*.0014),e.clientX,e.clientY);},{passive:false});
+// 하늘에서 보기: 방향키·WASD로 이동, Q·E로 회전
+const skyKey={}, SK={ArrowUp:'f',KeyW:'f',ArrowDown:'b',KeyS:'b',ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r',KeyQ:'q',KeyE:'e'};
+addEventListener('keydown',e=>{ if(mode!=='sky'||!SK[e.code]||e.ctrlKey||e.metaKey||e.altKey||!$('modal').hidden||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; skyKey[SK[e.code]]=1; e.preventDefault(); });
+addEventListener('keyup',e=>{ if(SK[e.code]) skyKey[SK[e.code]]=0; }); addEventListener('blur',()=>{ for(const k in skyKey) skyKey[k]=0; });
+function skyKeys(dt) { const x=(skyKey.r?1:0)-(skyKey.l?1:0), z=(skyKey.b?1:0)-(skyKey.f?1:0), q=(skyKey.q?1:0)-(skyKey.e?1:0); if(q) goal.yaw+=q*dt*1.5; if(!x&&!z) return; const v=goal.dist*.75*dt, c=Math.cos(orbit.yaw), n=Math.sin(orbit.yaw); goal.tx+=(x*c+z*n)*v; goal.tz+=(z*c-x*n)*v; keep(); }
+setGrip('move');
 const MAPK={ArrowUp:'f',KeyW:'f',ArrowDown:'b',KeyS:'b',ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r',ShiftLeft:'run',ShiftRight:'run'};
 addEventListener('keydown',e=>{ if(mode!=='walk'||!$('modal').hidden) return; if(MAPK[e.code]){key[MAPK[e.code]]=1;e.preventDefault();} if(e.code==='Space'&&(flying||e.target.tagName!=='BUTTON')){flying?key.up=1:jump();e.preventDefault();} if(e.code==='KeyC'&&flying) key.down=1; if(e.code==='KeyE'&&todo){todo();e.preventDefault();} if(e.code==='Escape') toSky(); });
 // F: 하늘에서 보던 중에도 바로 날아오른다. 날 수 없는 곳에서는 이유를 알려 준다
@@ -166,7 +194,7 @@ function found() { const s=T(); beep([660,880,1320]); game.i++; if(game.i<game.o
   modal('다 찾았어요!',msg,[['다시 하기',()=>startHunt(practice,null,kind),1],['계속 걷기',()=>{}],['하늘에서 보기',toSky]]); }
 $('skip').onclick=()=>{ if(!game) return; if(game.kind==='room'){const [x,z,,f]=doorSpot(T().r);const c=[[2.2,0],[-2.2,0],[0,2.2],[0,-2.2],[1.7,0],[-1.7,0],[0,1.7],[0,-1.7]].find(([a,b])=>{need(f);return !inBlocked(x+a,z+b,floorY(f))&&!roomAt(f,x+a,z+b);})??[0,0];toWalk(x+c[0],z+c[1],Math.atan2(c[0],c[1]),f);return;} const s=SPOTS[game.order[game.i]]; if(s[4]>=0){toWalk(s[0],s[1]+.1,0,s[4]);return;} if(ins) toWalk(11.5,2,0); for(const [dx,dz] of [[0,3],[3,0],[-3,0],[0,-3],[2,2],[0,2]]) if(!blocked(s[0]+dx,s[1]+dz)){me.x=s[0]+dx;me.z=s[1]+dz;me.y=groundH(me.x,me.z);look.yaw=me.face=Math.atan2(dx,dz);break;} $('view').focus({preventScroll:true}); };
 
-$('bWalk').onclick=()=>modal('어디서 출발할까요?','',[['하늘을 날아서',()=>{game=null;toWalk(11.5,3,0);fly(true);},1],['운동장에서',()=>{game=null;toWalk(11.5,3,0);},1],['학교 안에서',()=>{game=null;toWalk(...GATES[0].inn,0);},1],['교문 밖 동네에서',()=>{game=null;toWalk(58.8,-20.8,-Math.PI/2);},1],['닫기',()=>{}]]); $('bHunt').onclick=huntMenu; $('exit').onclick=toSky; $('iNo').onclick=()=>{sel=null;$('info').hidden=true;if(!skyF)Object.assign(goal,{tx:3,ty:2,tz:-2,dist:viewDist()});else if(skyF<0)Object.assign(goal,{tx:120,ty:0,tz:-90,pitch:.86,dist:townDist()});}; $('iIn').onclick=()=>{game=null;toWalk(...INN[sel.id]);}; $('iGo').onclick=()=>{game=null;toWalk(...(sel.room?doorSpot(sel.room):sel.go));};
+$('bWalk').onclick=()=>modal('어디서 출발할까요?','',[['하늘을 날아서',()=>{game=null;toWalk(11.5,3,0);fly(true);},1],['운동장에서',()=>{game=null;toWalk(11.5,3,0);},1],['학교 안에서',()=>{game=null;toWalk(...GATES[0].inn,0);},1],['교문 밖 동네에서',()=>{game=null;toWalk(58.8,-20.8,-Math.PI/2);},1],['닫기',()=>{}]]); $('bHunt').onclick=huntMenu; $('exit').onclick=toSky; $('iNo').onclick=()=>{sel=null;$('info').hidden=true;if(!skyF)Object.assign(goal,home(0),{yaw:goal.yaw});else if(skyF<0)Object.assign(goal,{dist:Math.max(goal.dist,innerWidth<innerHeight?420:300),pitch:.8});}; $('iIn').onclick=()=>{game=null;toWalk(...INN[sel.id]);}; $('iGo').onclick=()=>{game=null;toWalk(...(sel.room?doorSpot(sel.room):sel.go));};
 
 
 /* ── 작은 지도 ── */
@@ -233,7 +261,7 @@ const hitCam=(x,y,z)=>{ if(y<groundH(x,z)+.25) return true; if((x>66||x<-76||z>9
 const hitU=(x,y,z)=>{ if(ins&&cur>0) return hitIn(x,y,z); if(y<PLAZA+DOOR_H-.08&&y>PLAZA+.2&&inPass(x,z,.12)) return false; if(inFoot(x,z)) return ins||y<PLAZA+CEIL-.18?hitIn(x,y,z):true; if(inRect(x,z,[-21.3,-24.3,-4.7,-20.5])&&y<PLAZA+4.5) return true; return hitCam(x,y,z)||ins&&hitRect(x,z,.12,IN.walls[0]); };
 let camD=6.4, lift=0, size=1;
 function moveCam(dt) {
-  if (mode==='sky') { if(orbit.auto) goal.yaw+=dt*.05; const k=1-Math.exp(-5*dt); for(const q of ['yaw','pitch','dist','tx','ty','tz']) orbit[q]+=(goal[q]-orbit[q])*k; const c=Math.cos(orbit.pitch); cam.position.set(orbit.tx+Math.sin(orbit.yaw)*c*orbit.dist,orbit.ty+Math.sin(orbit.pitch)*orbit.dist,orbit.tz+Math.cos(orbit.yaw)*c*orbit.dist); const P=cam.position, over=[...BLOCKS,TOWER,LINK,GYM].some(b=>P.x>b[0]-4&&P.x<b[2]+4&&P.z>b[1]-4&&P.z<b[3]+4); lift+=((over?Math.max(0,ROOF+6-P.y):0)-lift)*k; if(!skyF) P.y=Math.max(P.y+lift,4); { const far=orbit.dist>300; scene.fog.near=far?orbit.dist*1.1:170; scene.fog.far=far?orbit.dist+1500:620; } cam.lookAt(orbit.tx,orbit.ty,orbit.tz); }
+  if (mode==='sky') { skyKeys(dt); const k=1-Math.exp(-5*dt); for(const q of ['yaw','pitch','dist','tx','ty','tz']) orbit[q]+=(goal[q]-orbit[q])*k; const c=Math.cos(orbit.pitch); cam.position.set(orbit.tx+Math.sin(orbit.yaw)*c*orbit.dist,orbit.ty+Math.sin(orbit.pitch)*orbit.dist,orbit.tz+Math.cos(orbit.yaw)*c*orbit.dist); const P=cam.position, over=[...BLOCKS,TOWER,LINK,GYM].some(b=>P.x>b[0]-4&&P.x<b[2]+4&&P.z>b[1]-4&&P.z<b[3]+4); lift+=((over?Math.max(0,ROOF+6-P.y):0)-lift)*k; if(!skyF) P.y=Math.max(P.y+lift,4); { const far=orbit.dist>300; scene.fog.near=far?orbit.dist*1.1:170; scene.fog.far=far?orbit.dist+1500:620; } cam.lookAt(orbit.tx,orbit.ty,orbit.tz); }
   else { const hi=flying?me.y:0; scene.fog.near=170+hi*4; scene.fog.far=620+hi*10; const hx=me.x,hy=me.y+1.55+(1-size)*.85,hz=me.z,c=Math.cos(look.pitch),vx=Math.sin(look.yaw)*c,vy=Math.sin(look.pitch),vz=Math.cos(look.yaw)*c; let d=look.d; for(let s=.6;!flying&&s<=look.d;s+=.12) if(hitU(hx+vx*s,hy+vy*s,hz+vz*s)){d=Math.max(ins?.55:.9,s-(ins?.14:.35));break;} camD=d<camD?d:camD+(d-camD)*(1-Math.exp(-4*dt)); cam.position.set(hx+vx*camD,hy+vy*camD,hz+vz*camD); cam.lookAt(hx,hy+.25,hz); hero.visible=camD>(ins?1.75:1.1); hero.scale.setScalar(size); show(); { const k=(ins&&cur>0||inFoot(cam.position.x,cam.position.z))?1:0; if(Math.abs(k-inK)>.002) light(inK+(k-inK)*(1-Math.exp(-3.5*dt))); } }
   sky.position.copy(cam.position); followSun();
 }
@@ -250,7 +278,7 @@ function loop(now) { requestAnimationFrame(loop); const raw=(now-last)/1000; las
 
 function boot(saved) {
   try { world=buildSchool(scene); } catch(e) { console.error(e); fail('모형을 만드는 중에 문제가 생겼어요. 새로고침해 주세요.'); return; }
-  window.APP.world=world; setTime(saved?.time??0); setFest(!!saved?.fest); drawMapBg(); mkTags(); markF(); addEventListener('resize',resize); resize(); orbit.dist=viewDist()*1.25;
+  window.APP.world=world; setTime(saved?.time??0); setFest(!!saved?.fest); drawMapBg(); mkTags(); markF(); addEventListener('resize',resize); resize(); Object.assign(goal,home(-1)); Object.assign(orbit,home(-1)); orbit.dist*=1.12; $('headP').textContent=guide(-1);
   if (saved?.mode==='walk') { if(saved.game) game=saved.game; toWalk(...saved.at,saved.f??-1); if(game) startHunt(game.practice,game); }
   for(const f of window.APP.ready) f(saved);
   renderer.compile(scene,cam); $('load').style.opacity=0; $('load').style.pointerEvents='none'; setTimeout(()=>$('load').remove(),600);

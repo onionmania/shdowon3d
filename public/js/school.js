@@ -465,7 +465,7 @@ function taegukgi(g,W,H) { g.fillStyle='#fff'; g.fillRect(0,0,W,H); g.save(); g.
 function flush(group, layer, mats) {
   for (const id of Object.keys(buckets)) { const [n,l]=id.split('@'); if(l!==layer) continue; const b=buckets[id]; delete buckets[id];
     const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(b.p,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(b.n,3)); g.setAttribute('color',new THREE.Float32BufferAttribute(b.c,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(b.u,2)); g.setIndex(b.i);
-    const m=new THREE.Mesh(g,mats[n]); m.castShadow=!['line','net','mesh','far','glass','pane','tube','wire','sign','tsign'].includes(n); m.receiveShadow=!['net','mesh','far','pane','tube'].includes(n); group.add(m); }
+    const m=new THREE.Mesh(g,mats[n]); m.castShadow=!['line','net','mesh','far','glass','pane','tube','wire','sign','tsign','lsign'].includes(n); m.receiveShadow=!['net','mesh','far','pane','tube'].includes(n); group.add(m); }
 }
 
 function buildSchool(scene) {
