@@ -14,6 +14,7 @@ const TOWN=(()=>{
 
   /* ── 건물 ── */
   const B=D.b.map(r=>{ let x=r[3],z=r[4]; const p=[[x/10,z/10]]; for(let i=5;i<r.length;i+=2){x+=r[i];z+=r[i+1];p.push([x/10,z/10]);} const t=TYPE[r[0]]; return {p,t,fl:r[1],m:r[2],names:[]}; });
+  for(const [i,rc,n] of D.roof) Object.assign(B[i],{rc,stairs:n});   // 위성사진에서 본 지붕
   for(const [rc,...r] of D.barn) { const p=[]; for(let i=0;i<r.length;i+=2) p.push([r[i]/10,r[i+1]/10]); B.push({p,t:'shed',fl:1,m:0,names:[],rc}); }   // 학교 옆 농지의 창고
   // 이름 있는 가게를 가장 가까운 건물에 맡긴다
   const EN=(e,n)=>{const a=e-93,b=n+15;return [56+1.123*(a*.6147-b*.7888),-80+1.123*(-a*.7888-b*.6147)];};
@@ -115,8 +116,8 @@ const TOWN=(()=>{
       if(long) { const e=[0,1,2,3].map(i=>hyp(pts[(i+1)%4][0]-pts[i][0],pts[(i+1)%4][1]-pts[i][1])), s=e[0]>=e[1]?0:1, q=[0,1,2,3].map(i=>pts[(i+s)%4]), mid=(u,v,t)=>[u[0]+(v[0]-u[0])*t,u[1]+(v[1]-u[1])*t], m0=mid(q[1],q[2],.5), m1=mid(q[3],q[0],.5), hp=b.t==='villa'?.26:.02, r0=mid(m1,m0,hp), r1=mid(m1,m0,1-hp), yb=top+(b.t==='shed'?0:.7), hh=b.t==='shed'?1.1:1.9, rc=new THREE.Color(b.rc??(b.t==='shed'?pick(['#3f7fb5','#5f6c74','#8a9599','#3f8a78']):pick(['#4a5d52','#6d3f35','#454a50','#51706a'])));
         const tri=(...v)=>{const o=c.p.length/3,A=new THREE.Vector3(...v[0]),n3=new THREE.Vector3(...v[1]).sub(A).cross(new THREE.Vector3(...v[2]).sub(A)).normalize(),fl2=(n3.x*(A.x-cx)+n3.z*(A.z-cz))*(Math.abs(n3.y)<.9?1:0)+n3.y*3<0;if(fl2)n3.negate();v.forEach(p=>{c.p.push(...p);c.n.push(n3.x,n3.y,n3.z);c.c.push(rc.r,rc.g,rc.b);c.t.push(p[0]/3,p[2]/3,LAY.plain);});for(let k=1;k<v.length-1;k++)fl2?c.i.push(o,o+k+1,o+k):c.i.push(o,o+k,o+k+1);};
         const lo=p=>[p[0],yb,p[1]],hi=p=>[p[0],yb+hh,p[1]]; tri(lo(q[0]),lo(q[1]),hi(r1),hi(r0)); tri(lo(q[2]),lo(q[3]),hi(r0),hi(r1)); tri(lo(q[1]),lo(q[2]),hi(r1)); tri(lo(q[3]),lo(q[0]),hi(r0)); }
-      else { flat(c,pts,top+(b.t==='shed'?0:.12),b.t==='market'?pick(['#3f8f78','#8c9698','#4d86b4','#a7a39a']):pick(roofC)); const A=Math.abs(ar)/2, an=Math.atan2(-(pts[1][1]-pts[0][1]),pts[1][0]-pts[0][0]);
-        if(A>70&&b.t!=='market'&&b.t!=='shed'&&inPoly(cx,cz,pts)) { boxW(c,cx,cz,top,3.6,3.2,2.7,an,'#d9d3c6'); if(R()<.45) boxW(c,cx+Math.cos(an)*3.4,cz-Math.sin(an)*3.4,top,1.5,1.5,1.7,an,pick(['#e7c34a','#4d8fc4','#e7c34a'])); } if(b.t==='apt'&&b.fl>12) boxW(c,cx,cz,top,9,7,4,an,'#e5e1d8'); }
+      else { const auto=b.t==='market'?pick(['#3f8f78','#8c9698','#4d86b4','#a7a39a']):pick(roofC); flat(c,pts,top+(b.t==='shed'?0:.12),b.rc??auto); const A=Math.abs(ar)/2, an=Math.atan2(-(pts[1][1]-pts[0][1]),pts[1][0]-pts[0][0]);
+        if(b.stairs) { let k=0,L=0; pts.forEach((p,i)=>{const q=pts[(i+1)%n],l=hyp(q[0]-p[0],q[1]-p[1]); if(l>L){L=l;k=i;}}); const p=pts[k],q=pts[(k+1)%n],ux=(q[0]-p[0])/L,uz=(q[1]-p[1])/L; for(let j=0;j<b.stairs;j++) { const d=((j+.5)/b.stairs-.5)*L; boxW(c,cx+ux*d,cz+uz*d,top,3.4,3.4,2.2,Math.atan2(-uz,ux),'#d9d3c6'); } } else if(A>70&&b.t!=='market'&&b.t!=='shed'&&inPoly(cx,cz,pts)) { boxW(c,cx,cz,top,3.6,3.2,2.7,an,'#d9d3c6'); if(R()<.45) boxW(c,cx+Math.cos(an)*3.4,cz-Math.sin(an)*3.4,top,1.5,1.5,1.7,an,pick(['#e7c34a','#4d8fc4','#e7c34a'])); } if(b.t==='apt'&&b.fl>12) boxW(c,cx,cz,top,9,7,4,an,'#e5e1d8'); }
     }
     // 비닐하우스: 둥근 지붕을 띠로 나눠, 철골 자리는 조금 어둡게
     for(const [a,b,e,d] of GH) { const cx=(a[0]+e[0])/2, cz=(a[1]+e[1])/2, c=cell(cx,cz), y0=baseH(cx,cz)-.05, L=hyp(b[0]-a[0],b[1]-a[1]), W=hyp(d[0]-a[0],d[1]-a[1]), H=Math.min(2.7,Math.max(1.5,W*.45)), n=Math.max(2,Math.round(L/1.8));
