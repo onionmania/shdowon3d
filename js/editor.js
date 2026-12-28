@@ -23,7 +23,7 @@ const EDIT = (() => {
 
   /* ── 저장 ── */
   async function connect() { try { const u=await (window.claude?.use?.('user')??null); if(u) can=await u.canEdit(); db=await (window.claude?.use?.('db')??null); assets=await (window.claude?.use?.('assets')??null); } catch {} 
-    if(db) { shared=true; try { db.doc('config/main').onSnapshot(s=>{ if(!s.metadata?.fromCache) got=true; if(!s.exists||dirty) return; cfg=clean(JSON.parse(JSON.stringify(s.data()))); apply(); if(!$('editor').hidden) draw(); },()=>{}); } catch {} } $('bTeach').hidden=!can; }
+    if(db) { shared=true; try { db.doc('config/main').onSnapshot(s=>{ if(!s.metadata?.fromCache) got=true; if(!s.exists||dirty) return; cfg=clean(JSON.parse(JSON.stringify(s.data()))); apply(); if(!$('editor').hidden) draw(); },()=>{}); } catch {} } $('bTeach').hidden=!can||!!window.SOLO; }
   function local() { try { const s=localStorage.getItem(KEY); if(s) return clean(JSON.parse(s)); } catch {} return null; }
   let got=false; async function save() { if(db&&!got) { $('edMsg').textContent='아직 저장된 내용을 불러오지 못했어요. 잠시 뒤에 다시 눌러 주세요.'; return; } const out=clean(cfg); $('edMsg').textContent='저장하는 중이에요.'; try { if(db) { await db.doc('config/main').set({rooms:out.rooms,spots:out.spots?out.spots.map(([x,z,h,n,f])=>({x,z,h,n,f})):null,arts:out.arts}); } else localStorage.setItem(KEY,JSON.stringify(out)); dirty=false; $('edMsg').textContent=db?'저장했어요. 이 페이지를 여는 모두에게 보여요.':'이 기기에 저장했어요.'; } catch(e) { $('edMsg').textContent=e?.code==='wrong'?'암호가 바뀌었어요. 화면을 새로 열고 다시 들어와 주세요.':'저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.'; } apply(); buttons(); }
   const touch=()=>{ dirty=true; $('edMsg').textContent='아직 저장하지 않았어요.'; buttons(); };

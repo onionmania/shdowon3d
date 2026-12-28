@@ -1,7 +1,9 @@
 /* 정식 웹 주소에서 쓰는 연결: 방과 선생님 저장을 우리 서버(src/server.js)에 잇는다.
    클로드 안에서 열면 클로드의 기능을 그대로 쓰므로 아무 일도 하지 않는다. */
 'use strict';
-if (!window.claude?.use) window.WEB = (() => {
+// GitHub Pages에는 서버가 없다. 함께하기와 선생님 도구를 빼고 둘러보기만 연다.
+window.SOLO = location.hostname.endsWith('.github.io');
+if (!window.SOLO && !window.claude?.use) window.WEB = (() => {
   const W={key:'', login}; try { W.key=sessionStorage.getItem('dowon3d-t')||''; } catch {}
   const api=async(path,opt={})=>{ const r=await fetch(path,{...opt,headers:{'x-teacher':encodeURIComponent(W.key),...opt.headers}}); const o=await r.json().catch(()=>({})); if(!r.ok) throw Object.assign(new Error(o.error||'x'),{code:o.error||'x'}); return o; };
   async function login(k) { W.key=k; try { await api('/api/login',{method:'POST'}); try{sessionStorage.setItem('dowon3d-t',k);}catch{} return 'ok'; } catch(e) { W.key=''; return e.code||'x'; } }
