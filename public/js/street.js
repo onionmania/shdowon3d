@@ -4,8 +4,8 @@
 'use strict';
 
 /* 길가 글자판은 한 장의 그림에 모아 한 번에 그린다 */
-const SIGN = { cv:document.createElement('canvas'), x:0, y:0, h:0 }; SIGN.cv.width=2048; SIGN.cv.height=2048;
-function signArt(w,h,fn) { if(SIGN.x+w>2048){SIGN.x=0;SIGN.y+=SIGN.h+4;SIGN.h=0;} const g=SIGN.cv.getContext('2d'),x=SIGN.x,y=SIGN.y; SIGN.x+=w+4; SIGN.h=Math.max(SIGN.h,h); g.save(); g.translate(x,y); g.beginPath(); g.rect(0,0,w,h); g.clip(); fn(g,w,h); g.restore(); return [(x+.5)/2048,1-(y+h-.5)/2048,(x+w-.5)/2048,1-(y+.5)/2048]; }
+const SIGN = { cv:document.createElement('canvas'), x:0, y:0, h:0 }; SIGN.cv.width=2048; SIGN.cv.height=2560;
+function signArt(w,h,fn) { if(SIGN.x+w>2048){SIGN.x=0;SIGN.y+=SIGN.h+4;SIGN.h=0;} const g=SIGN.cv.getContext('2d'),x=SIGN.x,y=SIGN.y; SIGN.x+=w+4; SIGN.h=Math.max(SIGN.h,h); g.save(); g.translate(x,y); g.beginPath(); g.rect(0,0,w,h); g.clip(); fn(g,w,h); g.restore(); return [(x+.5)/2048,1-(y+h-.5)/2560,(x+w-.5)/2048,1-(y+.5)/2560]; }
 // 글자판 하나 세우기. ry: 0이면 +z, π/2면 +x, -π/2면 -x 쪽을 본다
 function signAt(uv,w,h,x,y,z,ry) { const g=new THREE.PlaneGeometry(w,h),u=g.attributes.uv; for(let k=0;k<4;k++) u.setXY(k,u.getX(k)?uv[2]:uv[0],u.getY(k)?uv[3]:uv[1]); bake('sign',g,M(x,y,z,ry),'#ffffff'); }
 const F_='"Noto Sans KR","Pretendard",sans-serif';

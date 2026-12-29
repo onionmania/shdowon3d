@@ -434,7 +434,7 @@ function taegukgi(g,W,H) { g.fillStyle='#fff'; g.fillRect(0,0,W,H); g.save(); g.
 function flush(group, layer, mats) {
   for (const id of Object.keys(buckets)) { const [n,l]=id.split('@'); if(l!==layer) continue; const b=buckets[id]; delete buckets[id];
     const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(b.p,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(b.n,3)); g.setAttribute('color',new THREE.Float32BufferAttribute(b.c,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(b.u,2)); g.setIndex(b.i);
-    const m=new THREE.Mesh(g,mats[n]); m.castShadow=!['line','net','mesh','far','glass','pane','tube','wire','sign','tsign','lsign'].includes(n); m.receiveShadow=!['net','mesh','far','pane','tube'].includes(n); group.add(m); }
+    const m=new THREE.Mesh(g,mats[n]); m.castShadow=!['line','net','mesh','far','glass','pane','tube','wire','sign','tsign','lsign','fsign'].includes(n); m.receiveShadow=!['net','mesh','far','pane','tube'].includes(n); group.add(m); }
 }
 
 function buildSchool(scene) {
@@ -442,7 +442,7 @@ function buildSchool(scene) {
   G.add(groundMesh()); const townG=TOWN.build(G);
   LAYER='main'; buildMain(); LAYER='gym'; buildGym(); buildBridge(); LAYER=''; buildField(); town(); plantTrees(); bushes();
   fence([[-28.5,3],[-28.5,47]],3.4);  fence([[56,88],[56,-10.6]],3); fence([[56,-48],[56,-80],[-32,-80],[-58,-54],[-58,0],[-69,3],[-69,50]],1.9);
-  fence([[53.9,-26],[53.9,-48]],1.7); buildGate(); buildStreet(G); drawTrees(G);
+  fence([[53.9,-26],[53.9,-48]],1.7); buildGate(); buildStreet(G); FASHION.build(); drawTrees(G);
   for (let z=3;z<47;z+=2) POSTS.push([-28.5,z,.95]);
   // 가로등
   for (const [x,z] of [[4,-19],[22.5,-14],[-9.5,-13]]) { rod('solid',[x,PLAZA,z],[x,PLAZA+5,z],.07,C.steel,6); rod('solid',[x-1.1,PLAZA+5,z],[x+1.1,PLAZA+5,z],.05,C.steel,5); for(const s of [-1,1]) box('lamp',x+s,PLAZA+4.93,z,.7,.09,.25,'#fff4d0'); POSTS.push([x,z,.12]); }
@@ -462,7 +462,7 @@ function buildSchool(scene) {
     wood:new THREE.MeshLambertMaterial({vertexColors:true,map:tex(canvas(256,256,(g,w,h)=>{for(let r=0;r<8;r++)for(let c=0;c<2;c++){const v=222+rnd()*30;g.fillStyle=`rgb(${v},${v-4},${v-9})`;g.fillRect(c*128+(r%2)*64-64,r*32,128,31);g.fillRect(c*128+(r%2)*64+64,r*32,127,31);}g.fillStyle='rgba(80,50,20,.25)';for(let r=0;r<8;r++)g.fillRect(0,r*32+31,w,1);}),.5)}),
     tile:new THREE.MeshLambertMaterial({vertexColors:true,map:tex(canvas(256,256,(g,w,h)=>{g.fillStyle='#f4f1ea';g.fillRect(0,0,w,h);for(let i=0;i<900;i++){g.fillStyle=['rgba(120,130,125,.35)','rgba(190,160,120,.4)','rgba(255,255,255,.7)'][i%3];g.fillRect(rnd()*w,rnd()*h,2+rnd()*3,2+rnd()*3);}g.strokeStyle='rgba(110,105,95,.35)';g.lineWidth=2;g.strokeRect(0,0,w,h);}),.8)}), lamp:new THREE.MeshLambertMaterial({color:'#fff4d0',emissive:'#ffdf9a',emissiveIntensity:0}),
   };
-  const main=new THREE.Group(), gym=new THREE.Group(), porch=new THREE.Group(); G.add(main,gym,porch); flush(porch,'porch',mats); flush(G,'',mats); flush(townG,'town',mats); TOWN.mountSigns(mats); flush(main,'main',mats); flush(gym,'gym',mats);
+  const main=new THREE.Group(), gym=new THREE.Group(), porch=new THREE.Group(); G.add(main,gym,porch); flush(porch,'porch',mats); flush(G,'',mats); flush(townG,'town',mats); TOWN.mountSigns(mats); FASHION.mount(townG,mats); flush(main,'main',mats); flush(gym,'gym',mats);
 
   // 본관 겉껍질은 실내에서 볼 때 그림자만 남기고 숨길 수 있게 재료를 따로 둔다
   const shell={}; main.traverse(o=>{ if(o.isMesh) { const m=o.material; if(!shell[m.uuid]) { const c=shell[m.uuid]=m.clone(); c.onBeforeCompile=m.onBeforeCompile; c.customProgramCacheKey=m.customProgramCacheKey; } o.material=shell[m.uuid]; } });
