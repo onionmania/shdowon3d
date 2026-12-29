@@ -6,7 +6,10 @@ from shapely import affinity,STRtree,constrained_delaunay_triangles
 from tf import *
 random.seed(4); K=1/S
 d=json.load(open('osm.json'))
-WALK=Polygon([(-150,350),(-60,352),(0,318),(180,288),(440,200),(600,125),(830,8),(868,-35),(835,-95),(780,-130),(700,-172),(610,-240),(520,-315),(440,-400),(420,-497),(-372,-497),(-370,-300),(-350,-160),(-295,20),(-235,110)])
+import fashion as FA, sports as SP
+for k in ('ZONE','FRONT','BUILD','HOUSE','ASPH','PAVE','PLOT','WOOD','HEDGE','CARS','LINE','WALL','DROP','ROAD'): setattr(FA,k,getattr(FA,k)+getattr(SP,k))   # 체육시설 쪽도 같은 방법으로 놓는다
+FA.NODE.update(SP.NODE)
+WALK=Polygon([(-150,350),(-60,352),(0,318),(180,288),(440,200),(600,125),(830,8),(868,-35),(835,-95),(780,-130),(700,-172),(610,-240),(520,-315),(440,-400),*SP.WALK,(-372,-497),(-370,-300),(-350,-160),(-295,20),(-235,110)])
 VIEW=WALK.buffer(95); SITEm=[[-69,50],[-69,3],[-58,0],[-58,-54],[-32,-80],[56,-80],[56,88],[-39,53]]; SITE=Polygon([inv(p) for p in SITEm])
 def mbox(x0,z0,x1,z1): return Polygon([inv(p) for p in [(x0,z0),(x1,z0),(x1,z1),(x0,z1)]])
 # ── 도로 고치기: 학교 모형과 맞물리는 길만 손으로 맞춘다 (모형 좌표)
@@ -29,7 +32,7 @@ for k,p in d['roads']:
     elif r[0]==(55,-81) and r[1]==(-25,-85): m[0]=(60.4,-89); m[1]=(-34,-89)
     roads.append((k,LineString([inv(q) for q in m])))
 roads.append(({'highway':'service'},LineString([FR.css(1340,266),FR.css(1340,457)]))); roads.append(({'highway':'service'},LineString([FR.css(*p) for p in [(1168,303),(1206,350),(1235,363),(1300,362)]])))
-roads+=[({'highway':'service'},LineString(l)) for l in FA.ROAD]   # 패션타운 매장 사이 안길
+roads+=[({'highway':'track'},LineString(l)) for l in SP.TRACK]+[({'highway':'service'},LineString(l)) for l in FA.ROAD]   # 패션타운 매장 사이 안길
 MAIN={'포도원로':10.5,'수인로3409번길':10,'신천천서로':8.5,'신천천동로':8,'신천로':10,'복지로':11}
 SIDE={'포도원로','수인로3409번길','신천로','복지로'}
 def width(k):
@@ -61,8 +64,9 @@ park=[(k.get('name'),g) for k,g in areas if k.get('leisure')=='park' and g.inter
 green=[g for k,g in areas if (k.get('landuse') in('meadow','grass','village_green') or k.get('natural') in('heath','wood','scrub')) and g.intersects(VIEW)]
 farm=[g for k,g in areas if k.get('landuse')=='farmland' and g.intersects(VIEW)]
 school=[(k.get('name'),g) for k,g in areas if k.get('amenity')=='school' and g.intersects(VIEW)]
-pitch=[g for k,g in areas if k.get('leisure')=='pitch' and g.intersects(VIEW)]
-parking=[g for k,g in areas if k.get('amenity')=='parking' and g.intersects(VIEW)]
+xz=unary_union([Polygon(z).buffer(0) for z in FA.ZONE])   # 이 안은 사진대로 따로 그린다
+pitch=[g for k,g in areas if k.get('leisure')=='pitch' and g.intersects(VIEW) and not xz.contains(g.centroid)]
+parking=[g for k,g in areas if k.get('amenity')=='parking' and g.intersects(VIEW) and not xz.contains(g.centroid)]
 allroad=unary_union([road,pedp,bigline])
 # ── 건물
 B=[]; market=Polygon([(425,85),(480,150),(655,60),(640,-20),(545,-70),(500,-45),(440,20)])
@@ -411,18 +415,18 @@ for p,dr in AP.CARS+WE.CARS:
     a=tf(p); b=tf((p[0]+(dr=='h'),p[1]+(dr=='v'))); CAR.append(r1(a)+[round(math.degrees(math.atan2(b[0]-a[0],b[1]-a[1])))+random.choice([0,180]),random.randrange(9)])
 for i,p in enumerate(OV.TRUCKS):
     a=tf(p); b=tf((p[0]+(1 if i<3 else 0),p[1]+1)); CAR.append(r1(a)+[round(math.degrees(math.atan2(b[0]-a[0],b[1]-a[1]))),0])
-xpave=unary_union([Polygon(p).buffer(0) for p in FA.ASPH]+[Polygon(p[2]).buffer(0) for p in FA.PLOT]); T=[t for t in T if not xpave.contains(Point(inv((t[0]/10,t[1]/10))))]   # 마당과 밭에 아무렇게나 난 나무는 뺀다
+xpave=unary_union([Polygon(p).buffer(0) for p in FA.ASPH]+[Polygon(p[2]).buffer(0) for p in FA.PLOT]+[Polygon(p).buffer(0) for p in SP.CLEAR]); T=[t for t in T if not xpave.contains(Point(inv((t[0]/10,t[1]/10))))]   # 마당과 밭에 아무렇게나 난 나무는 뺀다
 xpine=Polygon(FA.PINE).buffer(3); T=[[t[0],t[1],round(t[2]*.62),1] if xpine.contains(Point(inv((t[0]/10,t[1]/10)))) else t for t in T]
 CAR=[c for c in CAR if not xzone.contains(Point(inv((c[0]/10,c[1]/10))))]
 for p,an in FA.CARS:
     if nobP.contains(Point(p)): continue
     an=math.radians(an); a=tf(p); b=tf((p[0]+math.cos(an),p[1]-math.sin(an))); CAR.append(r1(a)+[round(math.degrees(math.atan2(b[0]-a[0],b[1]-a[1])))+random.choice([0,180]),random.randrange(9)])
-for h in FA.HEDGE:
-    l=LineString(h)
-    for q in range(0,int(l.length*10),24): p=l.interpolate(q/10); tr((p.x+random.uniform(-.6,.6),p.y+random.uniform(-.6,.6)),random.uniform(.55,.95),random.choice([0,3]))
+for i,h in enumerate(FA.HEDGE):
+    l=LineString(h); sp=i>=len(FA.HEDGE)-len(SP.HEDGE)
+    for q in range(0,int(l.length*10),24): p=l.interpolate(q/10); tr((p.x+random.uniform(-.6,.6),p.y+random.uniform(-.6,.6)),random.uniform(.4,.62) if sp else random.uniform(.55,.95),0 if sp else random.choice([0,3]))
 scatter(Polygon(FA.SHRUB).buffer(-.8),22,(.5,.8),[0,3])
-for w in woods:
-    for g in (w.geoms if hasattr(w,'geoms') else [w]): scatter(g,42,(1.1,1.8),[0,1,1,3])
+for i,w in enumerate(woods):
+    for g in (w.geoms if hasattr(w,'geoms') else [w]): scatter(g,42,(1.1,1.8),[0,0,0,1] if i>=len(woods)-len(SP.WOOD) else [0,1,1,3])
 for p in AP.TREES: tr(p,random.uniform(.9,1.3),random.choice([0,0,0,3]))
 # ── 달리는 차 길
 def chain(name,hw):
@@ -468,9 +472,10 @@ arc=[sum([r1(tf(q)) for q in l.coords],[]) for k,l,w in R if k['highway']=='pede
 out=dict(b=outB,s=surfs,mk=MK,dim=DIM,names=NAMES,t=sum(T,[]),lamp=sum(LAMP,[]),pole=POLE,car=sum(CAR,[]),lanes=lanes,walk=ring(WALK,.1),water=ring(water,.6),bridge=[ring(b) for b in bridges],
  barn=[[c]+sum([r1(tf(p)) for p in list(g.exterior.coords)[:-1]],[]) for c,g in BARNS],
  gh=[sum([r1(tf(p)) for p in h],[]) for h in HOUSES],
- plot=[['#9a9468','',sum([r1(tf(p)) for p in list(zone.difference(SITE).exterior.coords)[:-1]],[])]]+[['#8f8f62','',sum([r1(tf(p)) for p in list(g.exterior.coords)[:-1]],[])] for g in polys(wzone.simplify(1))]+[[a,b,sum([r1(tf(p)) for p in h],[])] for a,b,h in F.PLOT+WE.PLOT+[('#8f8f62','',list(field.exterior.coords)[:-1])]+FR.PLOT+FA.PLOT+[('#7f8f52','',FA.SHRUB)]]+[['#c9ab78','',sum([r1(tf(p)) for p in h],[])] for h in AP.SAND],
+ plot=[['#9a9468','',sum([r1(tf(p)) for p in list(zone.difference(SITE).exterior.coords)[:-1]],[])]]+[['#8f8f62','',sum([r1(tf(p)) for p in list(g.exterior.coords)[:-1]],[])] for g in polys(wzone.simplify(1))]+[[a,b,sum([r1(tf(p)) for p in h],[])] for a,b,h in F.PLOT+WE.PLOT+[('#8f8f62','',list(field.exterior.coords)[:-1])]+FR.PLOT+SP.BASE+FA.PLOT+[('#7f8f52','',FA.SHRUB)]]+[['#c9ab78','',sum([r1(tf(p)) for p in h],[])] for h in AP.SAND],
  park=[[n or '',ring(g)] for n,g in park],green=[ring(g) for g in green+[a for w in woods for a in polys(w)]],farm=[ring(g) for g in farm],school=[[n,ring(g)] for n,g in school if n!='도원초등학교'],pitch=[ring(g) for g in pitch],lot=[ring(g) for g in parking]+[ring(g) for g in polys(yard)+polys(under)]+[ring(Polygon(p).buffer(0).difference(road),.2) for p in AP.LOT+WE.LOT if Polygon(p).buffer(0).difference(road).geom_type=='Polygon'],
- fash=dict(asph=[ring(Polygon(p).buffer(0),.05) for p in FA.ASPH],pave=[ring(Polygon(p).buffer(0),.05) for p in FA.PAVE],line=[sum([[round(v*100) for v in tf(q)] for q in l],[]) for l in FA.LINE],wall=[[t,h]+sum([r1(tf(q)) for q in l],[]) for t,h,l in FA.WALL]),
+ sport={k:([[round(c*100) for q in p for c in tf(q)] for p in v] if isinstance(v[0],list) else [round(c*100) for q in v for c in tf(q)]) for k,v in SP.DATA.items()},spot=[[n,[round(c*10) for q in p for c in tf(q)]] for n,p in SP.PLACE],
+ fash=dict(asph=[ring(Polygon(p).buffer(0),.05) for p in FA.ASPH],pave=[ring(Polygon(p).buffer(0),.05) for p in FA.PAVE]+[ring(LineString(p).buffer(1.4,cap_style=2),.1) for p in SP.TRAIL],line=[sum([[round(v*100) for v in tf(q)] for q in l],[]) for l in FA.LINE],wall=[[t,h]+sum([r1(tf(q)) for q in l],[]) for t,h,l in FA.WALL]),
  front=[[i,*o['front']]+[r1(tf(q)) for q in list(g.exterior.coords)[:-1]] for i,(g,t,fl,o) in enumerate(B) if 'front' in o],
  roof=[[i,o['rc'],o['n']]+([1] if 'flat' in o else []) for i,(g,t,fl,o) in enumerate(B) if 'rc' in o],urban=[ring(g,2) for g in polys(urban)],poi=pois,fly=fly,foot=foot,arc=arc)
 js=json.dumps(out,ensure_ascii=False,separators=(',',':'))

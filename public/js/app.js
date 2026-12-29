@@ -49,7 +49,7 @@ let world, time=0, shown=''; const onTime=[];
 const sunC=[0,0]; function placeSun(x,z) { const t=TIMES[time]; sunC[0]=x; sunC[1]=z; sun.position.set(x+t.sun[0],t.sun[1],z+t.sun[2]); sun.target.position.set(x,0,z); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate=true; }
 function followSun() { const o=mode==='walk'&&!inside(me.x,me.z,SITE), x=o?me.x:0, z=o?me.z:0; if(noShadow) return; if(o?Math.hypot(x-sunC[0],z-sunC[1])>38:sunC[0]||sunC[1]) placeSun(x,z); }
 function setTime(i) { time=i; const t=TIMES[i]; skyM.uniforms.a.value.set(t.a); skyM.uniforms.b.value.set(t.b); scene.fog.color.set(t.b); placeSun(sunC[0],sunC[1]); sun.color.set(t.sc); sun.intensity=t.si;  renderer.toneMappingExposure=t.ex;
-  world.mats.glass.emissiveIntensity=t.glow*.75; world.mats.lamp.emissiveIntensity=t.glow*2.5; TOWN.glow.value=t.glow; world.mats.canopy.emissiveIntensity=i===2?.1:.35; world.clouds.material.color.set(t.cl); renderer.shadowMap.needsUpdate=true; shown=''; light(inK); for(const f of onTime) f(); }
+  world.mats.glass.emissiveIntensity=t.glow*.75; world.mats.lamp.emissiveIntensity=t.glow*2.5; TOWN.glow.value=t.glow; for(const [k,v] of [['turf',2.6],['pline',1.7]]) world.mats[k].color.setScalar(1+t.glow*v); world.mats.canopy.emissiveIntensity=i===2?.1:.35; world.clouds.material.color.set(t.cl); renderer.shadowMap.needsUpdate=true; shown=''; light(inK); for(const f of onTime) f(); }
 function setFest(on) { world.fest.visible=on; renderer.shadowMap.needsUpdate=true; }
 
 /* ── 캐릭터 ── */

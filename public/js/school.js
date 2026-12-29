@@ -434,7 +434,7 @@ function taegukgi(g,W,H) { g.fillStyle='#fff'; g.fillRect(0,0,W,H); g.save(); g.
 function flush(group, layer, mats) {
   for (const id of Object.keys(buckets)) { const [n,l]=id.split('@'); if(l!==layer) continue; const b=buckets[id]; delete buckets[id];
     const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(b.p,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(b.n,3)); g.setAttribute('color',new THREE.Float32BufferAttribute(b.c,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(b.u,2)); g.setIndex(b.i);
-    const m=new THREE.Mesh(g,mats[n]); m.castShadow=!['line','net','mesh','far','glass','pane','tube','wire','sign','tsign','lsign','fsign'].includes(n); m.receiveShadow=!['net','mesh','far','pane','tube'].includes(n); group.add(m); }
+    const m=new THREE.Mesh(g,mats[n]); m.castShadow=!['line','net','mesh','far','glass','pane','tube','wire','sign','tsign','lsign','fsign','gmesh','gnet','turf','pline'].includes(n); m.receiveShadow=!['net','mesh','far','pane','tube'].includes(n); group.add(m); }
 }
 
 function buildSchool(scene) {
@@ -442,7 +442,7 @@ function buildSchool(scene) {
   G.add(groundMesh()); const townG=TOWN.build(G);
   LAYER='main'; buildMain(); LAYER='gym'; buildGym(); buildBridge(); LAYER=''; buildField(); town(); plantTrees(); bushes();
   fence([[-28.5,3],[-28.5,47]],3.4);  fence([[56,88],[56,-10.6]],3); fence([[56,-48],[56,-80],[-32,-80],[-58,-54],[-58,0],[-69,3],[-69,50]],1.9);
-  fence([[53.9,-26],[53.9,-48]],1.7); buildGate(); buildStreet(G); FASHION.build(); drawTrees(G);
+  fence([[53.9,-26],[53.9,-48]],1.7); buildGate(); buildStreet(G); FASHION.build(); SPORTS.build(); drawTrees(G);
   for (let z=3;z<47;z+=2) POSTS.push([-28.5,z,.95]);
   // 가로등
   for (const [x,z] of [[4,-19],[22.5,-14],[-9.5,-13]]) { rod('solid',[x,PLAZA,z],[x,PLAZA+5,z],.07,C.steel,6); rod('solid',[x-1.1,PLAZA+5,z],[x+1.1,PLAZA+5,z],.05,C.steel,5); for(const s of [-1,1]) box('lamp',x+s,PLAZA+4.93,z,.7,.09,.25,'#fff4d0'); POSTS.push([x,z,.12]); }
@@ -462,7 +462,7 @@ function buildSchool(scene) {
     wood:new THREE.MeshLambertMaterial({vertexColors:true,map:tex(canvas(256,256,(g,w,h)=>{for(let r=0;r<8;r++)for(let c=0;c<2;c++){const v=222+rnd()*30;g.fillStyle=`rgb(${v},${v-4},${v-9})`;g.fillRect(c*128+(r%2)*64-64,r*32,128,31);g.fillRect(c*128+(r%2)*64+64,r*32,127,31);}g.fillStyle='rgba(80,50,20,.25)';for(let r=0;r<8;r++)g.fillRect(0,r*32+31,w,1);}),.5)}),
     tile:new THREE.MeshLambertMaterial({vertexColors:true,map:tex(canvas(256,256,(g,w,h)=>{g.fillStyle='#f4f1ea';g.fillRect(0,0,w,h);for(let i=0;i<900;i++){g.fillStyle=['rgba(120,130,125,.35)','rgba(190,160,120,.4)','rgba(255,255,255,.7)'][i%3];g.fillRect(rnd()*w,rnd()*h,2+rnd()*3,2+rnd()*3);}g.strokeStyle='rgba(110,105,95,.35)';g.lineWidth=2;g.strokeRect(0,0,w,h);}),.8)}), lamp:new THREE.MeshLambertMaterial({color:'#fff4d0',emissive:'#ffdf9a',emissiveIntensity:0}),
   };
-  const main=new THREE.Group(), gym=new THREE.Group(), porch=new THREE.Group(); G.add(main,gym,porch); flush(porch,'porch',mats); flush(G,'',mats); flush(townG,'town',mats); TOWN.mountSigns(mats); FASHION.mount(townG,mats); flush(main,'main',mats); flush(gym,'gym',mats);
+  const main=new THREE.Group(), gym=new THREE.Group(), porch=new THREE.Group(); G.add(main,gym,porch); flush(porch,'porch',mats); flush(G,'',mats); flush(townG,'town',mats); TOWN.mountSigns(mats); FASHION.mount(townG,mats); SPORTS.mount(townG,mats); flush(main,'main',mats); flush(gym,'gym',mats);
 
   // 본관 겉껍질은 실내에서 볼 때 그림자만 남기고 숨길 수 있게 재료를 따로 둔다
   const shell={}; main.traverse(o=>{ if(o.isMesh) { const m=o.material; if(!shell[m.uuid]) { const c=shell[m.uuid]=m.clone(); c.onBeforeCompile=m.onBeforeCompile; c.customProgramCacheKey=m.customProgramCacheKey; } o.material=shell[m.uuid]; } });
@@ -485,7 +485,7 @@ gateBoards(G);
     const path=[[6,.7],[6,4.6],[7.6,6],[15.4,6],[17,4.6],[17,.7]]; for(let i=0;i<5;i++) for(let k=0;k<4;k++){const a=path[i],b=path[i+1],t=(k+.5)/4,m=new THREE.Mesh(new THREE.SphereGeometry(.82,14,10),new THREE.MeshLambertMaterial({color:(i*4+k)%2?'#ffffff':'#e23b3b'})); m.position.set(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,1.5); m.castShadow=true; fest.add(m);}
     const ball=new THREE.MeshLambertMaterial({map:tex(canvas(256,64,(g,w,h)=>cols.forEach((q,i)=>{g.fillStyle=q;g.fillRect(i*w/6,0,w/6+1,h);})))}); for(const [x,z,r] of [[-14,8,1.3],[-10.5,10,1],[30,9,1.4],[34,12,1.1]]){const m=new THREE.Mesh(new THREE.SphereGeometry(r,20,14),ball);m.position.set(x,r,z);m.rotation.z=x;m.castShadow=true;fest.add(m);} }
   // 구름
-  const cg=new THREE.SphereGeometry(1,10,8), clouds=new THREE.InstancedMesh(cg,new THREE.MeshBasicMaterial({color:'#fff',fog:false,toneMapped:false}),70); let q=0; for(let k=0;k<14;k++){const a=k/14*6.28+rnd()*.3,r=420+rnd()*330,x=Math.cos(a)*r,z=Math.sin(a)*r,y=150+rnd()*90;for(let i=0;i<5;i++){const s=9+rnd()*11;clouds.setMatrixAt(q++,M(x+(i-2)*11,y+rnd()*4,z+rnd()*9,0,0,0,s,s*.55,s));}} clouds.frustumCulled=false; scene.add(clouds);
+  const cg=new THREE.SphereGeometry(1,10,8), clouds=new THREE.InstancedMesh(cg,new THREE.MeshBasicMaterial({color:'#fff',fog:false,toneMapped:false}),70); let q=0; for(let k=0;k<14;k++){const a=k/14*6.28+rnd()*.3,r=820+rnd()*330,x=Math.cos(a)*r,z=Math.sin(a)*r,y=190+rnd()*110;for(let i=0;i<5;i++){const s=14+rnd()*15;clouds.setMatrixAt(q++,M(x+(i-2)*16,y+rnd()*4,z+rnd()*9,0,0,0,s,s*.55,s));}} clouds.frustumCulled=false; scene.add(clouds);
   const hill=mountain(); scene.add(hill);
   // 계절 바꾸기: 0 봄, 1 여름, 2 가을, 3 겨울
   const setSeason=(n,snow)=>{ PROPS.season(n); SEASON.snow.value=snow?1:0; SEASON.mix.value=n===1?0:1; SEASON.grass.value.set(['#b7d36c','#8fb06a','#c2ad62','#b3a47c'][n]); TOWN.season(n);

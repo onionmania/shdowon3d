@@ -113,5 +113,5 @@ const FASHION=(()=>{
     for(const [e,n] of [[55.5,250.5],[60,250],[75,247.5],[96,242.5],[118,237.5]]) { const [x,z]=TOWN.EN(e,n); bake('solid',new THREE.CylinderGeometry(.55,.42,.6,10),M(x,.3,z),'#8a6f58'); bake('solid',new THREE.IcosahedronGeometry(.55,1),M(x,.95,z,0,0,0,1,.8,1),'#5a7a48'); TOWN.solid(x,z,.55); }
     LAYER=''; }
   function mount(G,mats) { const t=tex(cv); mats.fsign=new THREE.MeshLambertMaterial({map:t,alphaTest:.35,emissiveMap:t,emissive:'#ffffff',emissiveIntensity:0}); mats.fsign.onBeforeRender=()=>{mats.fsign.emissiveIntensity=TOWN.glow.value*.75;}; flush(G,'fash',mats); }
-  return {build,mount,atlas:()=>[ay+ah,miss]};
+  return {build,mount,shop,art,signF,atlas:()=>[ay+ah,miss]};
 })();
