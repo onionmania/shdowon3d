@@ -3,7 +3,7 @@
    광고판 그림과 진열창은 모두 새로 그렸다. */
 'use strict';
 const FASHION=(()=>{
-  const A=2048, V=3072, cv=document.createElement('canvas'); cv.width=A; cv.height=V; let ax=0, ay=0, ah=0, miss=0;
+  const A=2048, V=4096, cv=document.createElement('canvas'); cv.width=A; cv.height=V; let ax=0, ay=0, ah=0, miss=0;
   const art=(w,h,fn)=>{ if(ax+w>A){ax=0;ay+=ah+4;ah=0;} if(ay+h>V){miss++;return [0,0,.01,.01];} const g=cv.getContext('2d'),x=ax,y=ay; ax+=w+4; ah=Math.max(ah,h); g.save(); g.translate(x,y); g.beginPath(); g.rect(0,0,w,h); g.clip(); fn(g,w,h); g.restore(); return [(x+1)/A,1-(y+h-1)/V,(x+w-1)/A,1-(y+1)/V]; };
   let q=9; const r=()=>(q=(q*16807)%2147483647)/2147483647, pick=a=>a[Math.floor(r()*a.length)];
   const F='"Noto Sans KR","Pretendard",sans-serif', memo=new Map(), once=(k,fn)=>memo.get(k)??(memo.set(k,fn()),memo.get(k));
