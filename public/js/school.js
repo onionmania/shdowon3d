@@ -300,16 +300,7 @@ function buildField() {
   const line=(x0,z0,x1,z1)=>{const L=Math.hypot(x1-x0,z1-z0); box('line',(x0+x1)/2,.012,(z0+z1)/2,L,.01,.11,'#ffffff',-Math.atan2(z1-z0,x1-x0));};
   for (const l of [[-25,2,46,2],[-25,45,46,45],[-25,2,-25,45],[46,2,46,45],[10.5,2,10.5,45],[-25,17,-18,17],[-25,33,-18,33],[-18,17,-18,33],[46,17,39,17],[46,33,39,33],[39,17,39,33]]) line(...l);
   for (let k=0;k<32;k++) { const a=k/32*6.2832,b=(k+1)/32*6.2832; line(10.5+Math.cos(a)*6,25+Math.sin(a)*6,10.5+Math.cos(b)*6,25+Math.sin(b)*6); }
-  // 운동장 끝: 미끄럼틀, 철봉, 늑목
-  span('solid',21,0,70,23.4,.12,72.4,'#8a5a3c'); for (const [x,z] of [[21,70],[23.4,70],[21,72.4],[23.4,72.4]]) rod('solid',[x,0,z],[x,3.3,z],.09,'#e4574a',6);
-  span('solid',21,1.7,70,23.4,1.85,72.4,C.yellow); box('solid',22.2,3.55,71.2,3,.14,3,'#3f8fd0',0,.0,.0); box('solid',19.2,.95,71.2,4.2,.1,1,'#58b7e6',0,0,.46); for (const s of [-.5,.5]) box('solid',19.2,1.08,71.2+s,4.2,.3,.07,'#e4574a',0,0,.46); POSTS.push([22.2,71.2,1.6]);
-  for (let k=0;k<4;k++) { const x=27+k*2,h=1.3+k*.28; rod('solid',[x,0,74+k*.7],[x,h,74+k*.7],.05,'#3f8fd0',6); rod('solid',[x,h-.04,74+k*.7],[x+2,h-.04,74.7+k*.7],.035,C.steel,6); POSTS.push([x,74+k*.7,.08]); } rod('solid',[35,0,76.8],[35,2.2,76.8],.05,'#3f8fd0',6);
-  for (let k=0;k<=5;k++) rod('solid',[8,.4+k*.42,66],[11,.4+k*.42,67.1],.045,'#f0a03c',6); for (const [x,z] of [[8,66],[9.5,66.55],[11,67.1]]) { rod('solid',[x,0,z],[x,2.8,z],.06,'#3f8fd0',6); POSTS.push([x,z,.15]); }
-  // 놀이터
-  const px=51,pz=-63,p0=PLAZA; for (const [x,z] of [[-1.5,-1.5],[1.5,-1.5],[-1.5,1.5],[1.5,1.5]]) rod('solid',[px+x,p0,pz+z],[px+x,p0+3.6,pz+z],.11,'#4a7fd0',8);
-  span('solid',px-1.5,p0+1.5,pz-1.5,px+1.5,p0+1.66,pz+1.5,C.orange); bake('solid',new THREE.ConeGeometry(2.6,1.6,4),M(px,p0+4.3,pz,Math.PI/4),'#e4574a');
-  box('solid',px,p0+.85,pz+3.1,1.1,.1,3.7,C.yellow,0,.46); for (const s of [-.55,.55]) box('solid',px+s,p0+.98,pz+3.1,.07,.3,3.7,'#7a5cc0',0,.46);
-  for (let k=0;k<4;k++) span('solid',px-1.6-k*.4,p0,pz-.6,px-1.2-k*.4,p0+1.5-k*.38,pz+.6,'#58b7a0'); POSTS.push([px,pz,1.7]);
+  PARKS.school();   // 놀이터와 운동장 끝 놀이기구는 park.js에 있다
 }
 
 /* ── 교문과 길가 (거리뷰와 학교 누리집 사진 기준) ── */
@@ -378,32 +369,15 @@ function plantTrees() {
   treeRow(27,-17,46,-17,4,1.2); treeRow(28,-24,44,-24,3,1.15); tree(41,-15,.9,'w');
   treeRow(-25,-77,52,-77,14,1.2); treeRow(-62,-50,-62,-6,8,1.3); treeRow(-46,-60,-35,-72,4,1.2); treeRow(53.5,-28,53.5,-42,4,1);
 }
-function drawTrees(group) {
-  const leaf=new THREE.IcosahedronGeometry(1,1), L=[],T=[], // 카메라 코앞의 나뭇잎은 그리지 않아 캐릭터를 가리지 않는다
-    leafMat=snowy(new THREE.MeshLambertMaterial(),false,'if(length(vViewPosition)<6.2) discard;\n#include <map_fragment>');
-  for (const [x,z,s,k] of TREES) { const y=groundH(x,z), h=(k==='p'?3.4:2.6)*s; T.push([x,y+h/2,z,s,h]);
-    if (k==='p') for (let i=0;i<4;i++) L.push([x+(rnd()-.5)*.8*s,y+h*.7+i*1.15*s,z+(rnd()-.5)*.8*s,(2.1-i*.42)*s,.75*s,k]);
-    else for (let i=0;i<5;i++) { const a=i*1.257+rnd(), r=i===4?0:1.05*s; L.push([x+Math.cos(a)*r,y+h+(i===4?1.5:.35+rnd()*.7)*s,z+Math.sin(a)*r,(1.25+rnd()*.35)*s,(1.1+rnd()*.25)*s,k]); } }
-  const lm=new THREE.InstancedMesh(leaf,leafMat,L.length), tm=new THREE.InstancedMesh(new THREE.CylinderGeometry(.13,.2,1,6),new THREE.MeshLambertMaterial({color:C.wood}),T.length), c=new THREE.Color();
-  const br=[]; for(const [x,z,s,k] of TREES) if(k!=='p') for(let i=0;i<7;i++) br.push([x,z,s,i*.9+rnd(),.45+rnd()*.5]);
-  const bm=new THREE.InstancedMesh(new THREE.CylinderGeometry(.03,.09,1,5),new THREE.MeshLambertMaterial({color:'#6f5a48'}),br.length); br.forEach(([x,z,s,a,t],i)=>{const h=2.4*s,L=(1.7+t)*s; bm.setMatrixAt(i,M(x+Math.sin(a)*Math.sin(t)*L/2,groundH(x,z)+h+Math.cos(t)*L/2-.3*s,z+Math.cos(a)*Math.sin(t)*L/2,a,t,0,s,L,s));}); bm.castShadow=true; bm.visible=false; group.add(bm);
-  const rot=L.map(()=>rnd()*6), pickC=L.map(()=>rnd()), zero=new THREE.Matrix4().makeScale(0,0,0);
-  // 철마다 잎 색을 바꾸고, 겨울에는 늘푸른나무만 잎을 남긴다
-  group.userData.season=n=>{ const pal=[
-      {g:['#f6c6d6','#f9d7e2','#f2b3c8','#fbe6ec'],m:['#c4563f','#b5483a','#cf6b4a'],w:['#8fbf6a','#a3cc7c','#7fb35e'],p:['#4a8055','#558c5c','#3f7349']},
-      {g:['#5d9c45','#6cab4d','#4f8d40','#79b455'],m:['#a8412f','#bb5334','#8f3a30'],w:['#eef3df','#dfeccb','#f7f8ee'],p:['#3d7048','#48794a','#35643f']},
-      {g:['#e0a13a','#d9822f','#c9622d','#e8bd4c'],m:['#b5302a','#c9402f','#9c2a28'],w:['#d9b04a','#c99a3c','#e2c263'],p:['#3d6a45','#486f45','#35603c']},
-      {g:['#8a7a66'],m:['#8a7a66'],w:['#8a7a66'],p:['#3f6a4c','#4a7350','#36604a']}][n];
-    L.forEach(([x,y,z,r,ry,k],i)=>{ const bare=n===3&&k!=='p'; lm.setMatrixAt(i,bare?zero:M(x,y,z,rot[i],0,0,r,ry,r)); const p=pal[k]; lm.setColorAt(i,c.set(p[Math.floor(pickC[i]*p.length)])); }); lm.instanceMatrix.needsUpdate=true; if(lm.instanceColor) lm.instanceColor.needsUpdate=true; bm.visible=n===3; };
-  group.userData.season(1);
-  T.forEach(([x,y,z,s,h],i)=>tm.setMatrixAt(i,M(x,y,z,0,0,0,s,h+.4,s)));
-  lm.castShadow=lm.receiveShadow=tm.castShadow=true; group.add(lm,tm);
+const CARLIST=[]; // 따로 세워 둔 차 [x,z,방향,색]
+function drawTrees(group) { // 가까우면 가지와 잎이 하나하나 보이는 모형으로 바뀐다 (props.js)
+  PROPS.trees(group,TREES.map(([x,z,s,k])=>{const q=rnd();return {x,z,y:groundH(x,z),s:s*(k==='g'?.93:.98),k:k==='g'&&q>.86?'k':k,a:q*6.28,q};}),(l,geo,mat,put)=>PROPS.solo(group,l,geo,mat,put));
+  PROPS.parked(group,CARLIST.map(([x,z,a,col],i)=>{const q=rnd();return {x,z,y:baseH(x,z),a,k:PROPS.kindOf(q),col:col??PROPS.colOf(PROPS.kindOf(q),rnd())};}),(l,geo,mat,put)=>PROPS.solo(group,l,geo,mat,put));
 }
 function bushes() { for (const [x0,z0,x1,z1,n] of [[-25,-13.3,-8,-13.3,14],[25,-13.3,46,-13.3,17],[-29.6,-8,-29.6,2,8],[-34.4,-22,-34.4,0,12],[6.2,-27,6.2,-56,12]]) for (let k=0;k<n;k++) { const t=k/(n-1),x=x0+(x1-x0)*t,z=z0+(z1-z0)*t,r=.55+rnd()*.3; if(x<-34&&Math.abs(z+17.7)<2.4) continue; /* 서편 출구 앞은 비워 둔다 */ bake('solid',new THREE.IcosahedronGeometry(1,1),M(x,groundH(x,z)+r*.55,z,rnd()*6,0,0,r,r*.85,r),rnd()>.5?'#4f8a42':'#5f9a4a'); } }
 
 /* ── 동네 ── */
-function car(x,z,ry,col) { const y=baseH(x,z), m=M(x,y,z,ry); const p=(gx,gy,gz,sx,sy,sz,c)=>bake('solid',new THREE.BoxGeometry(sx,sy,sz),m.clone().multiply(M(gx,gy,gz)),c);
-  p(0,.6,0,1.8,.6,4.3,col); p(0,1.12,-.15,1.55,.5,2.3,C.dark); p(0,1.38,-.15,1.5,.06,2.1,col); for (const [a,b] of [[-.8,1.35],[.8,1.35],[-.8,-1.35],[.8,-1.35]]) p(a,.32,b,.26,.62,.62,'#1f2326'); POSTS.push([x,z,1.5]); }
+function car(x,z,ry,col) { CARLIST.push([x,z,ry,col]); for(const e of[-1.25,1.25]) POSTS.push([x+Math.sin(ry)*e,z+Math.cos(ry)*e,.95]); }
 function town() {
   const cs=['#f2f3f2','#e9ebec','#3b4046','#9aa3a9','#c23b33','#2f5f93'];
   for (const [x,z,r] of [[-24,-55,0],[-21,-55,0],[-18,-55,0],[-23,-43,0],[-20,-43,0],[-17.5,-43,0],[-27,-62,.7],[-23.5,-66,.7],[-34,19,1.57],[-36.5,38,0]]) car(x,z,r,cs[Math.floor(rnd()*cs.length)]);
@@ -466,9 +440,9 @@ function flush(group, layer, mats) {
 function buildSchool(scene) {
   const G=new THREE.Group(); scene.add(G);
   G.add(groundMesh()); const townG=TOWN.build(G);
-  LAYER='main'; buildMain(); LAYER='gym'; buildGym(); buildBridge(); LAYER=''; buildField(); town(); plantTrees(); drawTrees(G); bushes();
+  LAYER='main'; buildMain(); LAYER='gym'; buildGym(); buildBridge(); LAYER=''; buildField(); town(); plantTrees(); bushes();
   fence([[-28.5,3],[-28.5,47]],3.4);  fence([[56,88],[56,-10.6]],3); fence([[56,-48],[56,-80],[-32,-80],[-58,-54],[-58,0],[-69,3],[-69,50]],1.9);
-  fence([[53.9,-26],[53.9,-48]],1.7); buildGate(); buildStreet(G);
+  fence([[53.9,-26],[53.9,-48]],1.7); buildGate(); buildStreet(G); drawTrees(G);
   for (let z=3;z<47;z+=2) POSTS.push([-28.5,z,.95]);
   // 가로등
   for (const [x,z] of [[4,-19],[22.5,-14],[-9.5,-13]]) { rod('solid',[x,PLAZA,z],[x,PLAZA+5,z],.07,C.steel,6); rod('solid',[x-1.1,PLAZA+5,z],[x+1.1,PLAZA+5,z],.05,C.steel,5); for(const s of [-1,1]) box('lamp',x+s,PLAZA+4.93,z,.7,.09,.25,'#fff4d0'); POSTS.push([x,z,.12]); }
@@ -484,7 +458,7 @@ function buildSchool(scene) {
       for(let k=0;k<8;k++){const x=k*64+32;g.fillStyle='#e2e1dc';g.beginPath();g.arc(x,8,27,0,Math.PI);g.fill();g.fillStyle='#d3d2cc';g.beginPath();g.arc(x,6,19,0,Math.PI);g.fill();g.fillStyle='#fff';g.beginPath();g.arc(k*64,24,7,0,7);g.fill();g.stroke();}
       g.strokeStyle='#d0cfc9';g.lineWidth=5;for(let k=0;k<8;k++){const x=k*64+8;g.beginPath();g.moveTo(x,86);g.lineTo(x,46);g.lineTo(x+46,46);g.lineTo(x+46,74);g.lineTo(x+16,74);g.lineTo(x+16,60);g.lineTo(x+32,60);g.stroke();}}),1)}),
     sign:new THREE.MeshLambertMaterial({map:tex(SIGN.cv),alphaTest:.35}), wire:new THREE.MeshBasicMaterial({color:'#2a2c2e'}),
-    far:new THREE.MeshLambertMaterial({vertexColors:true}), pane:new THREE.MeshBasicMaterial({color:'#bfe0ec',transparent:true,opacity:.16,depthWrite:false}), tube:new THREE.MeshBasicMaterial({color:'#fffdf2',toneMapped:false}),
+    ...PARKS.materials(), far:new THREE.MeshLambertMaterial({vertexColors:true}), pane:new THREE.MeshBasicMaterial({color:'#bfe0ec',transparent:true,opacity:.16,depthWrite:false}), tube:new THREE.MeshBasicMaterial({color:'#fffdf2',toneMapped:false}),
     wood:new THREE.MeshLambertMaterial({vertexColors:true,map:tex(canvas(256,256,(g,w,h)=>{for(let r=0;r<8;r++)for(let c=0;c<2;c++){const v=222+rnd()*30;g.fillStyle=`rgb(${v},${v-4},${v-9})`;g.fillRect(c*128+(r%2)*64-64,r*32,128,31);g.fillRect(c*128+(r%2)*64+64,r*32,127,31);}g.fillStyle='rgba(80,50,20,.25)';for(let r=0;r<8;r++)g.fillRect(0,r*32+31,w,1);}),.5)}),
     tile:new THREE.MeshLambertMaterial({vertexColors:true,map:tex(canvas(256,256,(g,w,h)=>{g.fillStyle='#f4f1ea';g.fillRect(0,0,w,h);for(let i=0;i<900;i++){g.fillStyle=['rgba(120,130,125,.35)','rgba(190,160,120,.4)','rgba(255,255,255,.7)'][i%3];g.fillRect(rnd()*w,rnd()*h,2+rnd()*3,2+rnd()*3);}g.strokeStyle='rgba(110,105,95,.35)';g.lineWidth=2;g.strokeRect(0,0,w,h);}),.8)}), lamp:new THREE.MeshLambertMaterial({color:'#fff4d0',emissive:'#ffdf9a',emissiveIntensity:0}),
   };
@@ -514,7 +488,7 @@ gateBoards(G);
   const cg=new THREE.SphereGeometry(1,10,8), clouds=new THREE.InstancedMesh(cg,new THREE.MeshBasicMaterial({color:'#fff',fog:false,toneMapped:false}),70); let q=0; for(let k=0;k<14;k++){const a=k/14*6.28+rnd()*.3,r=420+rnd()*330,x=Math.cos(a)*r,z=Math.sin(a)*r,y=150+rnd()*90;for(let i=0;i<5;i++){const s=9+rnd()*11;clouds.setMatrixAt(q++,M(x+(i-2)*11,y+rnd()*4,z+rnd()*9,0,0,0,s,s*.55,s));}} clouds.frustumCulled=false; scene.add(clouds);
   const hill=mountain(); scene.add(hill);
   // 계절 바꾸기: 0 봄, 1 여름, 2 가을, 3 겨울
-  const setSeason=(n,snow)=>{ G.userData.season(n); SEASON.snow.value=snow?1:0; SEASON.mix.value=n===1?0:1; SEASON.grass.value.set(['#b7d36c','#8fb06a','#c2ad62','#b3a47c'][n]); TOWN.season(n);
+  const setSeason=(n,snow)=>{ PROPS.season(n); SEASON.snow.value=snow?1:0; SEASON.mix.value=n===1?0:1; SEASON.grass.value.set(['#b7d36c','#8fb06a','#c2ad62','#b3a47c'][n]); TOWN.season(n);
     const pal=[['#86b061','#93ba6b','#c9c79a','#7aa558'],['#52894b','#5b9450','#4a8047','#639a56'],['#a9713c','#b98544','#94884a','#a25f38'],['#7d705c','#8b7d68','#5b6b55','#94866f']][n], c=new THREE.Color(), col=hill.geometry.attributes.color; hill.userData.r.forEach((r,i)=>{ c.set(pal[Math.floor(r*4)]); if(snow) c.lerp(new THREE.Color('#e8eef4'),.45+r*.4); for(let k=0;k<3;k++) col.setXYZ(i*3+k,c.r,c.g,c.b); }); col.needsUpdate=true; };
   setSeason(1,false);
   const imats={...mats, solid:mats.plain};
