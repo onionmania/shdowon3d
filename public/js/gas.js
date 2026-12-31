@@ -106,5 +106,5 @@ const GAS=(()=>{
     windows(FASHION.shop('gongim',{col:'#c9ccca',rib:'#b4b8b6',roof:'#4a4e52',cap:'#2f5fa8',f:[{d:'e',g:0,s:[['공임나라','#2f5fa8',W]]},{d:'n',g:0,s:[['자동차 정비','#2f5fa8',W]]}]}),E);
     LAYER=''; }
   const mount=(G,mats)=>{ const m=mats.pool=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false}); m.onBeforeRender=()=>{m.opacity=TOWN.glow.value;}; flush(G,'gas',mats); };
-  return {build,mount};
+  return {build,mount,U:{P,mix,len,dirY,mid,bi,Y,slab,beam,post,out,text,word,wide,put,art,mark,arrow,windows,fit,F}};
 })();

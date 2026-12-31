@@ -6,10 +6,10 @@ from shapely import affinity,STRtree,constrained_delaunay_triangles
 from tf import *
 random.seed(4); K=1/S
 d=json.load(open('osm.json'))
-import fashion as FA, sports as SP, gas as GA
-for k in ('ZONE','FRONT','BUILD','HOUSE','ASPH','PAVE','PLOT','WOOD','HEDGE','CARS','LINE','WALL','DROP','ROAD'): setattr(FA,k,getattr(FA,k)+getattr(GA,k)+getattr(SP,k))   # 주유소와 체육시설도 같은 방법으로 놓는다
-FA.NODE.update(SP.NODE); FA.NODE.update(GA.NODE)
-WALK=Polygon([(-150,350),(-60,352),(0,318),(180,288),(440,232),(600,160),(842,40),(868,-35),(835,-95),(780,-130),(700,-172),(610,-240),(520,-315),(440,-400),*SP.WALK,(-372,-497),(-370,-300),(-350,-160),(-295,20),(-235,110),*GA.WALK])
+import fashion as FA, sports as SP, gas as GA, civic as CV
+for k in ('ZONE','FRONT','BUILD','HOUSE','ASPH','PAVE','PLOT','WOOD','HEDGE','CARS','LINE','WALL','DROP','ROAD'): setattr(FA,k,getattr(FA,k)+getattr(CV,k)+getattr(GA,k)+getattr(SP,k))   # 주유소와 체육시설도 같은 방법으로 놓는다
+FA.NODE.update(SP.NODE); FA.NODE.update(GA.NODE); FA.NODE.update(CV.NODE)
+WALK=Polygon([(-150,350),(-60,352),(0,318),(180,288),(440,232),(600,160),(842,40),*CV.WALK_E,*SP.WALK[2:],(-372,-497),(-370,-300),(-350,-160),(-295,20),(-235,110),*GA.WALK])
 VIEW=WALK.buffer(95); SITEm=[[-69,50],[-69,3],[-58,0],[-58,-54],[-32,-80],[56,-80],[56,88],[-39,53]]; SITE=Polygon([inv(p) for p in SITEm])
 def mbox(x0,z0,x1,z1): return Polygon([inv(p) for p in [(x0,z0),(x1,z0),(x1,z1),(x0,z1)]])
 # ── 도로 고치기: 학교 모형과 맞물리는 길만 손으로 맞춘다 (모형 좌표)
@@ -415,7 +415,7 @@ for p,dr in AP.CARS+WE.CARS:
     a=tf(p); b=tf((p[0]+(dr=='h'),p[1]+(dr=='v'))); CAR.append(r1(a)+[round(math.degrees(math.atan2(b[0]-a[0],b[1]-a[1])))+random.choice([0,180]),random.randrange(9)])
 for i,p in enumerate(OV.TRUCKS):
     a=tf(p); b=tf((p[0]+(1 if i<3 else 0),p[1]+1)); CAR.append(r1(a)+[round(math.degrees(math.atan2(b[0]-a[0],b[1]-a[1]))),0])
-xpave=unary_union([Polygon(p).buffer(0) for p in FA.ASPH]+[Polygon(p[2]).buffer(0) for p in FA.PLOT]+[Polygon(p).buffer(0) for p in SP.CLEAR+GA.CLEAR]); T=[t for t in T if not xpave.contains(Point(inv((t[0]/10,t[1]/10))))]   # 마당과 밭에 아무렇게나 난 나무는 뺀다
+xpave=unary_union([Polygon(p).buffer(0) for p in FA.ASPH]+[Polygon(p[2]).buffer(0) for p in FA.PLOT]+[Polygon(p).buffer(0) for p in SP.CLEAR+GA.CLEAR+CV.CLEAR]); T=[t for t in T if not xpave.contains(Point(inv((t[0]/10,t[1]/10))))]   # 마당과 밭에 아무렇게나 난 나무는 뺀다
 xpine=Polygon(FA.PINE).buffer(3); T=[[t[0],t[1],round(t[2]*.62),1] if xpine.contains(Point(inv((t[0]/10,t[1]/10)))) else t for t in T]
 CAR=[c for c in CAR if not xzone.contains(Point(inv((c[0]/10,c[1]/10))))]
 for p,an in FA.CARS:
@@ -474,7 +474,7 @@ out=dict(b=outB,s=surfs,mk=MK,dim=DIM,names=NAMES,t=sum(T,[]),lamp=sum(LAMP,[]),
  gh=[sum([r1(tf(p)) for p in h],[]) for h in HOUSES],
  plot=[['#9a9468','',sum([r1(tf(p)) for p in list(zone.difference(SITE).exterior.coords)[:-1]],[])]]+[['#8f8f62','',sum([r1(tf(p)) for p in list(g.exterior.coords)[:-1]],[])] for g in polys(wzone.simplify(1))]+[[a,b,sum([r1(tf(p)) for p in h],[])] for a,b,h in F.PLOT+WE.PLOT+[('#8f8f62','',list(field.exterior.coords)[:-1])]+FR.PLOT+SP.BASE+FA.PLOT+[('#7f8f52','',FA.SHRUB)]]+[['#c9ab78','',sum([r1(tf(p)) for p in h],[])] for h in AP.SAND],
  park=[[n or '',ring(g)] for n,g in park],green=[ring(g) for g in green+[a for w in woods for a in polys(w)]],farm=[ring(g) for g in farm],school=[[n,ring(g)] for n,g in school if n!='도원초등학교'],pitch=[ring(g) for g in pitch],lot=[ring(g) for g in parking]+[ring(g) for g in polys(yard)+polys(under)]+[ring(Polygon(p).buffer(0).difference(road),.2) for p in AP.LOT+WE.LOT if Polygon(p).buffer(0).difference(road).geom_type=='Polygon'],
- sport={k:([[round(c*100) for q in p for c in tf(q)] for p in v] if isinstance(v[0],list) else [round(c*100) for q in v for c in tf(q)]) for k,v in {**SP.DATA,**GA.DATA}.items()},spot=[[n,[round(c*10) for q in p for c in tf(q)]] for n,p in SP.PLACE+GA.PLACE],
+ sport={k:([[round(c*100) for q in p for c in tf(q)] for p in v] if isinstance(v[0],list) else [round(c*100) for q in v for c in tf(q)]) for k,v in {**SP.DATA,**GA.DATA,**CV.DATA}.items()},spot=[[n,[round(c*10) for q in p for c in tf(q)]] for n,p in SP.PLACE+GA.PLACE+CV.PLACE],
  fash=dict(asph=[ring(Polygon(p).buffer(0),.05) for p in FA.ASPH[:-len(GA.ASPH+SP.ASPH)]+SP.ASPH]+[ring(largest(Polygon(p).buffer(0).difference(unary_union([bigline,road]))),.05) for p in GA.ASPH],pave=[ring(Polygon(p).buffer(0),.05) for p in FA.PAVE]+[ring(LineString(p).buffer(1.4,cap_style=2),.1) for p in SP.TRAIL]+[ring(largest(Polygon(p).buffer(0).difference(unary_union([bigline,road]))),.05) for p in GA.FRONTAGE],line=[sum([[round(v*100) for v in tf(q)] for q in l],[]) for l in FA.LINE],wall=[[t,h]+sum([r1(tf(q)) for q in l],[]) for t,h,l in FA.WALL]),
  front=[[i,*o['front']]+[r1(tf(q)) for q in list(g.exterior.coords)[:-1]] for i,(g,t,fl,o) in enumerate(B) if 'front' in o],
  roof=[[i,o['rc'],o['n']]+([1] if 'flat' in o else []) for i,(g,t,fl,o) in enumerate(B) if 'rc' in o],urban=[ring(g,2) for g in polys(urban)],poi=pois,fly=fly,foot=foot,arc=arc)
