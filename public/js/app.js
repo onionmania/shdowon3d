@@ -103,7 +103,8 @@ function moveDoors(dt) { for(const d of doors) { const want=mode==='walk'&&low()
 function resize() { const w=innerWidth,h=innerHeight; renderer.setSize(w,h,false); cam.aspect=w/h; cam.fov=w<h?56:45; cam.updateProjectionMatrix(); }
 let sel=null; const townDist=()=>innerWidth<innerHeight?1500:1080;
 // 하늘에서 볼 때 처음 자리: 동네, 학교 겉모습, 각 층
-const home=n=>n<0?{tx:120,ty:0,tz:-90,pitch:.86,yaw:.35,dist:townDist()}:n?{tx:-6,ty:floorY(n-1),tz:n===2||n===3?-14:-30,pitch:.98,yaw:.1,dist:viewDist()*(innerWidth<innerHeight?.92:n===2||n===3?.82:.68)}:{tx:3,ty:2,tz:-2,pitch:.56,yaw:.42,dist:viewDist()};
+const NORTH=Math.atan2(.7888,.6147);   // 이 각도로 보면 북쪽이 화면 위(12시)
+const home=n=>n<0?{tx:80,ty:0,tz:-90,pitch:.8,yaw:NORTH,dist:townDist()}:n?{tx:-6,ty:floorY(n-1),tz:n===2||n===3?-14:-30,pitch:.98,yaw:.1,dist:viewDist()*(innerWidth<innerHeight?.92:n===2||n===3?.82:.68)}:{tx:3,ty:2,tz:-2,pitch:.56,yaw:.42,dist:viewDist()};
 const touch=matchMedia('(hover:none)').matches;
 const guide=n=>n<0?(touch?'한 손가락으로 움직이고, 두 손가락으로 돌리거나 키워요.':'끌어서 움직이고, 오른쪽 버튼으로 끌어 돌려요. 휠로 키워요.'):n?`${n}층이에요. 크게 키우면 방 이름이 더 보여요.`:'이름표를 누르면 그곳을 볼 수 있어요.';
 
@@ -135,25 +136,24 @@ let farT=null; function placeTags() { const isFar=skyF<0&&orbit.dist>520; if(isF
 const view=$('view'), ptr=new Map(); let grip='move', turning=false, two=null, tap=null;
 // 이름표 위에서 끌어도 화면이 움직이게, 이름표는 가만히 눌렀다 뗄 때만 고른 것으로 본다
 const tagAt=(x,y)=>tags.find(t=>{ if(t.b.style.visibility!=='visible') return false; const r=t.b.getBoundingClientRect(); return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom; });
-// 나침반: 회전 단추를 켜거나 화면을 돌리면 나타난다. 누르면 북쪽이 위인 지도 시점, 한 번 더 누르면 보던 각도
-const NORTH=Math.atan2(.7888,.6147), near=(a,b)=>b+Math.atan2(Math.sin(a-b),Math.cos(a-b)); let spun=false, was=null, dialA=null;
-const markN=()=>{ $('gNorth').hidden=!(grip==='turn'||spun); }, spin=()=>{ if(!spun) { spun=true; markN(); } };
-function dial() { const a=Math.round((orbit.yaw-NORTH)*573)/10; if(a===dialA||$('gNorth').hidden) return; dialA=a; $('gDial').setAttribute('transform',`rotate(${a} 40 40)`); for(const t of $('gDial').querySelectorAll('text')) t.setAttribute('transform',`rotate(${-a-t.dataset.r} 40 13)`); }
+// 나침반: 누르면 북쪽이 위인 지도 시점, 한 번 더 누르면 보던 각도
+const near=(a,b)=>b+Math.atan2(Math.sin(a-b),Math.cos(a-b)); let was=null, dialA=null;
+function dial() { const a=Math.round((orbit.yaw-NORTH)*573)/10; if(a===dialA) return; dialA=a; $('gDial').setAttribute('transform',`rotate(${a} 40 40)`); for(const t of $('gDial').querySelectorAll('text')) t.setAttribute('transform',`rotate(${-a-t.dataset.r} 40 13)`); }
 $('gNorth').onclick=()=>{ orbit.auto=false; const flat=Math.abs(near(goal.yaw,NORTH)-NORTH)<.02&&goal.pitch>1.45; if(flat) { const w=was??{yaw:goal.yaw,pitch:home(skyF).pitch}; goal.yaw=near(w.yaw,orbit.yaw); goal.pitch=w.pitch; } else { was={yaw:goal.yaw,pitch:goal.pitch}; goal.yaw=near(NORTH,orbit.yaw); goal.pitch=1.5; } keep(); };
-const setGrip=g=>{ grip=g; $('gMove').setAttribute('aria-pressed',g==='move'); $('gTurn').setAttribute('aria-pressed',g==='turn'); markN(); view.style.cursor=mode==='sky'?(g==='move'?'grab':'move'):''; };
-$('gMove').onclick=()=>setGrip('move'); $('gTurn').onclick=()=>setGrip('turn'); $('gIn').onclick=()=>zoom(.7); $('gOut').onclick=()=>zoom(1/.7); $('gHome').onclick=()=>{ spun=false; was=null; markN(); setFloor(skyF); };
+const setGrip=g=>{ grip=g; $('gMove').setAttribute('aria-pressed',g==='move'); $('gTurn').setAttribute('aria-pressed',g==='turn'); view.style.cursor=mode==='sky'?(g==='move'?'grab':'move'):''; };
+$('gMove').onclick=()=>setGrip('move'); $('gTurn').onclick=()=>setGrip('turn'); $('gIn').onclick=()=>zoom(.7); $('gOut').onclick=()=>zoom(1/.7); $('gHome').onclick=()=>{ was=null; setGrip('move'); setFloor(skyF); };
 const ray=new THREE.Raycaster(), _n=new THREE.Vector2();
 // 화면의 점이 가리키는 바닥 자리. 하늘을 가리키면 알맞은 거리에서 자른다
 function groundAt(x,y) { _n.set(x/innerWidth*2-1,1-y/innerHeight*2); ray.setFromCamera(_n,cam); const o=ray.ray.origin,d=ray.ray.direction,t=Math.min((o.y-orbit.ty)/Math.max(.02,-d.y),orbit.dist*2.2); return [o.x+d.x*t,o.z+d.z*t]; }
 // 너무 멀리 벗어나지 않게, 낮은 각도에서 건물 속으로 들어가지 않게
 function keep() { const B=skyF<0?TOWN.BOX:[-110,-110,110,110], m=skyF<0?60:0; for(const o of [goal,orbit]) { o.tx=Math.min(B[2]+m,Math.max(B[0]-m,o.tx)); o.tz=Math.min(B[3]+m,Math.max(B[1]-m,o.tz)); } goal.pitch=Math.min(1.5,Math.max(skyF<0?Math.max(.16,Math.asin(Math.min(.95,20/goal.dist))):.12,goal.pitch)); }
 function slide(x0,y0,x1,y1) { const a=groundAt(x0,y0), b=groundAt(x1,y1), dx=a[0]-b[0], dz=a[1]-b[1]; goal.tx+=dx; goal.tz+=dz; orbit.tx+=dx; orbit.tz+=dz; keep(); }
-function turn(dx,dy) { spin(); goal.yaw-=dx*.006; goal.pitch+=dy*.005; keep(); }
+function turn(dx,dy) { goal.yaw-=dx*.006; goal.pitch+=dy*.005; keep(); }
 view.addEventListener('pointerdown',e=>{view.setPointerCapture(e.pointerId); ptr.set(e.pointerId,[e.clientX,e.clientY]); two=null; tap=mode==='sky'&&ptr.size===1&&e.button===0?[e.clientX,e.clientY]:null; if(ptr.size===1) turning=e.pointerType!=='touch'&&(e.button===2||e.button===1||e.shiftKey||e.ctrlKey||e.metaKey)!==(grip==='turn')||e.pointerType==='touch'&&grip==='turn'; if(mode==='sky') view.style.cursor=turning?'move':'grabbing'; touched=performance.now(); view.focus({preventScroll:true});});
 view.addEventListener('contextmenu',e=>e.preventDefault());
 view.addEventListener('pointermove',e=>{const o=ptr.get(e.pointerId); if(!o) { if(mode==='sky'&&e.pointerType==='mouse') view.style.cursor=tagAt(e.clientX,e.clientY)?'pointer':grip==='move'?'grab':'move'; return; } if(tap&&Math.hypot(e.clientX-tap[0],e.clientY-tap[1])>7) tap=null; const x=e.clientX,y=e.clientY,dx=x-o[0],dy=y-o[1]; ptr.set(e.pointerId,[x,y]); touched=performance.now();
   if(mode!=='sky') { look.yaw-=dx*.0055; look.pitch=Math.min(flying?1.45:1.1,Math.max(flying?-.6:-.25,look.pitch+dy*.004)); return; }
-  if(ptr.size===2) { const [a,b]=[...ptr.values()], n={d:Math.hypot(a[0]-b[0],a[1]-b[1]),a:Math.atan2(b[1]-a[1],b[0]-a[0]),x:(a[0]+b[0])/2,y:(a[1]+b[1])/2}; if(two&&two.d>10) { zoom(two.d/n.d,n.x,n.y); { const q=Math.atan2(Math.sin(n.a-two.a),Math.cos(n.a-two.a)); goal.yaw+=q; if(Math.abs(q)>.012) spin(); } goal.pitch+=(n.y-two.y)*.004; keep(); } two=n; return; }
+  if(ptr.size===2) { const [a,b]=[...ptr.values()], n={d:Math.hypot(a[0]-b[0],a[1]-b[1]),a:Math.atan2(b[1]-a[1],b[0]-a[0]),x:(a[0]+b[0])/2,y:(a[1]+b[1])/2}; if(two&&two.d>10) { zoom(two.d/n.d,n.x,n.y); { const q=Math.atan2(Math.sin(n.a-two.a),Math.cos(n.a-two.a)); goal.yaw+=q; } goal.pitch+=(n.y-two.y)*.004; keep(); } two=n; return; }
   if(ptr.size===1) turning?turn(dx,dy):slide(o[0],o[1],x,y); });
 for (const n of ['pointerup','pointercancel']) view.addEventListener(n,e=>{const t=n==='pointerup'&&tap&&mode==='sky'&&tagAt(...tap); tap=null; ptr.delete(e.pointerId); two=null; if(t) { setGrip(grip); t.b.click(); return; } if(ptr.size===1) turning=grip==='turn'; if(!ptr.size) setGrip(grip);});
 const zoom=(f,x,y)=>{ if(mode==='sky') { const d=goal.dist; goal.dist=Math.min(skyF<0?1700:260,Math.max(skyF<0?38:22,d*f)); if(x!==undefined) { const p=groundAt(x,y), k=1-goal.dist/d, m=Math.min(1,orbit.dist*.9/Math.max(1,Math.hypot(p[0]-orbit.tx,p[1]-orbit.tz))); goal.tx+=(p[0]-orbit.tx)*m*k; goal.tz+=(p[1]-orbit.tz)*m*k; } keep(); } else {const k=ins?'di':'do'; look[k]=Math.min(ins?6:flying?40:12,Math.max(ins?1.8:3,look[k]*f));} };
@@ -162,7 +162,7 @@ view.addEventListener('wheel',e=>{e.preventDefault(); zoom(Math.exp(Math.max(-24
 const skyKey={}, SK={ArrowUp:'f',KeyW:'f',ArrowDown:'b',KeyS:'b',ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r',KeyQ:'q',KeyE:'e'};
 addEventListener('keydown',e=>{ if(mode!=='sky'||!SK[e.code]||e.ctrlKey||e.metaKey||e.altKey||!$('modal').hidden||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; skyKey[SK[e.code]]=1; e.preventDefault(); });
 addEventListener('keyup',e=>{ if(SK[e.code]) skyKey[SK[e.code]]=0; }); addEventListener('blur',()=>{ for(const k in skyKey) skyKey[k]=0; });
-function skyKeys(dt) { const x=(skyKey.r?1:0)-(skyKey.l?1:0), z=(skyKey.b?1:0)-(skyKey.f?1:0), q=(skyKey.q?1:0)-(skyKey.e?1:0); if(q) { goal.yaw+=q*dt*1.5; spin(); } if(!x&&!z) return; const v=goal.dist*.75*dt, c=Math.cos(orbit.yaw), n=Math.sin(orbit.yaw); goal.tx+=(x*c+z*n)*v; goal.tz+=(z*c-x*n)*v; keep(); }
+function skyKeys(dt) { const x=(skyKey.r?1:0)-(skyKey.l?1:0), z=(skyKey.b?1:0)-(skyKey.f?1:0), q=(skyKey.q?1:0)-(skyKey.e?1:0); if(q) { goal.yaw+=q*dt*1.5; } if(!x&&!z) return; const v=goal.dist*.75*dt, c=Math.cos(orbit.yaw), n=Math.sin(orbit.yaw); goal.tx+=(x*c+z*n)*v; goal.tz+=(z*c-x*n)*v; keep(); }
 setGrip('move');
 const MAPK={ArrowUp:'f',KeyW:'f',ArrowDown:'b',KeyS:'b',ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r',ShiftLeft:'run',ShiftRight:'run'};
 addEventListener('keydown',e=>{ if(mode!=='walk'||!$('modal').hidden) return; if(MAPK[e.code]){key[MAPK[e.code]]=1;e.preventDefault();} if(e.code==='Space'&&(flying||e.target.tagName!=='BUTTON')){flying?key.up=1:jump();e.preventDefault();} if(e.code==='KeyC'&&flying) key.down=1; if(e.code==='KeyE'&&todo){todo();e.preventDefault();} if(e.code==='Escape') toSky(); });
