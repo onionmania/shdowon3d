@@ -6,8 +6,8 @@ from shapely import affinity,STRtree,constrained_delaunay_triangles
 from tf import *
 random.seed(4); K=1/S
 d=json.load(open('osm.json'))
-import fashion as FA, sports as SP, gas as GA, civic as CV
-for k in ('ZONE','FRONT','BUILD','HOUSE','ASPH','PAVE','PLOT','WOOD','HEDGE','CARS','LINE','WALL','DROP','ROAD'): setattr(FA,k,getattr(FA,k)+getattr(CV,k)+getattr(GA,k)+getattr(SP,k))   # 주유소와 체육시설도 같은 방법으로 놓는다
+import fashion as FA, sports as SP, gas as GA, civic as CV, blocks as BL
+for k in ('ZONE','FRONT','BUILD','HOUSE','ASPH','PAVE','PLOT','WOOD','HEDGE','CARS','LINE','WALL','DROP','ROAD'): setattr(FA,k,getattr(FA,k)+(getattr(BL,k) if k in('ASPH','CARS','LINE') else [])+getattr(CV,k)+getattr(GA,k)+getattr(SP,k))   # 주유소와 체육시설도 같은 방법으로 놓는다
 FA.NODE.update(SP.NODE); FA.NODE.update(GA.NODE); FA.NODE.update(CV.NODE)
 WALK=Polygon([(-150,350),(-60,352),(0,318),(180,288),(440,232),(600,160),(842,40),*CV.WALK_E,*SP.WALK[2:],(-372,-497),(-370,-300),(-350,-160),(-295,20),(-235,110),*GA.WALK])
 VIEW=WALK.buffer(95); SITEm=[[-69,50],[-69,3],[-58,0],[-58,-54],[-32,-80],[56,-80],[56,88],[-39,53]]; SITE=Polygon([inv(p) for p in SITEm])
@@ -226,6 +226,23 @@ for t,fl,c,n,p in FA.BUILD:
     take.append(g); B.append((Polygon(g.exterior).simplify(.2),t,fl,{'rc':c,'n':n or 0,'flat':1,'fash':1}))
 ftake=unary_union(take); B=[b for b in B if 'fash' in b[3] or b[0].centroid.distance(ftake)>40 or b[0].intersection(ftake).area<.5]
 print('fashion: all',len(B))
+# 골목 안쪽: 짐작으로 놓은 집을 항공사진에서 따라 그린 건물로 바꾼다
+new=[]; hold=unary_union([road.buffer(.3)]+[b[0].buffer(.05) for b in B if 'front' in b[3] or 'fash' in b[3]]); bopen=unary_union([Polygon(p).buffer(0) for p in BL.OPEN]); sk=0
+for t,fl,c,n,p,k in BL.BUILD:
+    q=Polygon(p).buffer(0); g=q.difference(hold); g=largest(g) if not g.is_empty else None
+    if g is None or g.area<.55*q.area: sk+=1; print('blocks: skip',k,t,[round(v) for v in p[0]]); continue
+    hold=hold.union(g.buffer(.05)); new.append([g,t,fl,{'rc':c,'n':n,'flat':1,'blk':1}])
+ntree=STRtree([b[0] for b in new]); keep=[]; n0=len(B)
+for b in B:
+    if 'front' in b[3] or 'fash' in b[3]: keep.append(b); continue
+    ov=[(new[i][0].intersection(b[0]).area,new[i][0].area) for i in ntree.query(b[0])]
+    if sum(a for a,_ in ov)>.12*b[0].area or any(a>.3*A for a,A in ov) or b[0].intersection(bopen).area>.35*b[0].area: continue
+    keep.append(b)
+ku=unary_union([b[0].buffer(.05) for b in keep]); add=[]
+for g,t,fl,o in new:
+    g=largest(g.difference(ku))
+    if g is not None and g.area>18: add.append((Polygon(g.exterior).simplify(.2),t,fl,o))
+print('blocks: 짐작',n0-len(keep),'동을 빼고 사진대로',len(add),'동, 건너뜀',sk); B=keep+add
 # 벽마다 길에 닿았는지
 near_r=allroad.buffer(5.5); pr=near_r
 def edges(g,t):
